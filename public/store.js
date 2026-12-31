@@ -670,7 +670,14 @@
         <div class="msg-inline" id="profMsg"></div>
         <button class="btn btn-primary btn-sm" type="submit">${esc(t('save'))}</button>
       </form>
-      <button class="btn btn-outline btn-sm" type="button" id="acctLogoutBtn">${esc(t('acctLogout'))}</button>`;
+      <button class="btn btn-outline btn-sm" type="button" id="acctLogoutBtn">${esc(t('acctLogout'))}</button>
+      <form id="acctDelForm" class="acct-card" style="gap:8px;margin-top:10px;border-color:rgba(220,38,38,.3)">
+        <strong style="font-size:13.5px;color:#b91c1c">${esc(t('acctDeleteTitle', 'حذف الحساب نهائيًا'))}</strong>
+        <p style="margin:0;font-size:12px;color:var(--muted)">${esc(t('acctDeleteHint', 'سيتم حذف بيانات الدخول والعناوين المحفوظة وإخفاء بياناتك الشخصية من الطلبات السابقة مع الاحتفاظ بسجلات الفواتير المحاسبية.'))}</p>
+        <input class="input" id="delAcctPass" type="password" required autocomplete="current-password" placeholder="${esc(t('acctDeletePassPh', 'أدخل كلمة المرور للتأكيد'))}">
+        <div class="msg-inline" id="delAcctMsg"></div>
+        <button class="btn btn-outline btn-sm" type="submit" style="color:#b91c1c;border-color:rgba(220,38,38,.45)">${esc(t('acctDeleteBtn', 'تأكيد حذف الحساب'))}</button>
+      </form>`;
     $('#acctProfForm').onsubmit = async (e) => {
       e.preventDefault();
       const msg = $('#profMsg');
@@ -688,6 +695,23 @@
     };
     $('#acctLogoutBtn').onclick = async () => {
       await fetch('/api/public/account/logout', { method: 'POST' });
+      state.account = null;
+      applyAccountDefaults();
+      renderAccountModal();
+    };
+    $('#acctDelForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = $('#delAcctMsg');
+      hideInline(msg);
+      const pw = $('#delAcctPass').value;
+      if (!pw) { showInline(msg, t('acctDeletePassPh', 'أدخل كلمة المرور للتأكيد'), 'err'); return; }
+      const res = await fetch('/api/public/account/delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ password: pw }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) { showInline(msg, d.error || t('errorGeneric'), 'err'); return; }
       state.account = null;
       applyAccountDefaults();
       renderAccountModal();

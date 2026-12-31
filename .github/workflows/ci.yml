@@ -7,9 +7,13 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,6 +33,14 @@ jobs:
       - name: Typecheck & ESLint (no-undef, no-alert)
         run: npm run lint
 
+      - name: Verify backup, restore & signing scripts syntax
+        run: |
+          bash -n deploy/backup-offsite.sh
+          node --check scripts/restore-backup.mjs
+          node --check scripts/scheduled-backup.mjs
+          node --check scripts/prepare-signing.mjs
+          node scripts/prepare-signing.mjs --ci-check
+
       - name: Generate Windows desktop icon asset
         run: node desktop/scripts/make-ico.mjs
 
@@ -41,7 +53,7 @@ jobs:
   e2e-browser:
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,10 +67,8 @@ jobs:
       - name: Install dependencies (lockfile)
         run: npm ci --no-audit --no-fund
 
-      - name: Install Playwright & Chromium (CI only)
-        run: |
-          npm install --no-save @playwright/test
-          npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium browser (CI only)
+        run: npx playwright install --with-deps chromium
 
       - name: Start server and run all browser E2E specs
         env:
@@ -77,5 +87,6 @@ jobs:
           name: playwright-failure-artifacts
           path: |
             test-results/
+            playwright-report/
             /tmp/dukkan-server.log
           retention-days: 7

@@ -8,6 +8,7 @@ import { isPaymobEventFresh, validatePaymobAmountCurrency } from '../src/saas-pa
 import { buildWhatsAppTemplatePayload, isWhatsAppOptOut } from '../src/whatsapp.js';
 import { encryptSnapshotPayload, decryptSnapshotPayload, computeBackupHealth, writeSnapshot, sendMonitoringAlert } from '../src/backups-helper.js';
 import { runScheduledBackup } from '../scripts/scheduled-backup.mjs';
+import { restoreBackupFile } from '../scripts/restore-backup.mjs';
 
 test('Paymob freshness and amount/currency guards block stale or mismatched payloads', () => {
   const now = Date.parse('2026-12-30T12:00:00Z');
@@ -134,6 +135,169 @@ test('Legal pages, WhatsApp opt-out outbound block, and deep health work end-to-
     assert.ok(body.backup && body.integrations && body.etaQueue);
     assert.equal(body.counts.whatsappOptOuts, 1);
     assert.equal(JSON.stringify(body).includes('PAYMOB_SECRET_KEY='), false);
+  } finally {
+    await app.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('restoreBackupFile verifies, detects tampering, decrypts, and restores with safety copy', async () => {
+  const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-rst-src-'));
+  const bkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-rst-bk-'));
+  const dstDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-rst-dst-'));
+  const key = 'restore-cli-strong-key-2026!';
+  const srcApp = createApp({ dataDir: srcDir });
+  try {
+    srcApp.data.products.push({ id: 'rp1', name: 'Restore Item', price: 99, stock: 7 });
+    srcApp.flush();
+  } finally {
+    await srcApp.stop();
+  }
+  const dstApp = createApp({ dataDir: dstDir });
+  try {
+    dstApp.data.products.push({ id: 'old1', name: 'Old Item', price: 10, stock: 1 });
+    dstApp.flush();
+  } finally {
+    await dstApp.stop();
+  }
+
+  try {
+    const bk = runScheduledBackup({ dataDir: srcDir, backupDir: bkDir, encryptionKey: key });
+    const encName = bk.files.find((f) => f.endsWith('.json.enc'));
+    assert.ok(encName);
+    const encPath = path.join(bkDir, encName);
+
+    const vOk = restoreBackupFile({ filePath: encPath, encryptionKey: key, verifyOnly: true });
+    assert.equal(vOk.ok, true);
+    assert.equal(vOk.sha256Verified, true);
+    assert.equal(vOk.productsCount, 1);
+
+    assert.throws(() => restoreBackupFile({ filePath: encPath, encryptionKey: 'wrong-key-123456', verifyOnly: true }));
+
+    const restored = restoreBackupFile({ filePath: encPath, dataDir: dstDir, encryptionKey: key });
+    assert.equal(restored.ok, true);
+    assert.ok(restored.safetyBackupFile, 'expected before-restore safety backup');
+
+    const checkApp = createApp({ dataDir: dstDir });
+    try {
+      assert.equal(checkApp.data.products.some((p) => p.id === 'rp1'), true);
+    } finally {
+      await checkApp.stop();
+    }
+
+    // Tamper encrypted file and ensure SHA-256 verification rejects it
+    fs.appendFileSync(encPath, 'x');
+    assert.throws(() => restoreBackupFile({ filePath: encPath, encryptionKey: key, verifyOnly: true }), /SHA-256/);
+  } finally {
+    fs.rmSync(srcDir, { recursive: true, force: true });
+    fs.rmSync(bkDir, { recursive: true, force: true });
+    fs.rmSync(dstDir, { recursive: true, force: true });
+  }
+});
+
+test('Customer self-delete anonymizes PII while preserving order totals, and warehouse rename enforces owner RBAC + audit', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-p2-'));
+  const app = createApp({
+    dataDir,
+    env: {
+      ...process.env,
+      MONITOR_ALERT_WEBHOOK_URL: 'http://169.254.169.254/latest/meta-data/',
+    },
+  });
+  const port = await app.start(0, '127.0.0.1');
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const setup = await fetch(`${base}/api/setup`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ businessName: 'متجر اختبار', businessType: 'supermarket', password: 'Owner-Strong-Password-2026', lang: 'ar' }),
+    });
+    assert.equal(setup.status, 200);
+    const ownerCookie = (setup.headers.get('set-cookie') || '').split(';')[0];
+    const mkEmp = await fetch(`${base}/api/users`, {
+      method: 'POST',
+      headers: { cookie: ownerCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'كاشير اختبار', role: 'cashier', pin: '4321' }),
+    });
+    assert.equal(mkEmp.status, 201);
+    const empLogin = await fetch(`${base}/api/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'كاشير اختبار', password: '4321' }),
+    });
+    assert.equal(empLogin.status, 200);
+    const staffCookie = (empLogin.headers.get('set-cookie') || '').split(';')[0];
+
+    // Register customer
+    const reg = await fetch(`${base}/api/public/account/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'سارة أحمد', phone: '01011223344', email: 'sara@example.com', password: 'StrongPassword123' }),
+    });
+    assert.equal(reg.status, 201);
+    const custCookie = (reg.headers.get('set-cookie') || '').split(';')[0];
+    const regBody = await reg.json();
+
+    // Link a sample order to this customer account
+    app.data.orders.push({
+      id: 'ord-p2-1',
+      code: 'ORD-P2',
+      accountId: regBody.account.id,
+      customerName: 'سارة أحمد',
+      phone: '01011223344',
+      address: '123 Nile St',
+      note: 'Call before arrival',
+      items: [{ name: 'Tea', qty: 2, price: 50 }],
+      total: 100,
+      status: 'delivered',
+    });
+
+    // Wrong password rejected
+    const badDel = await fetch(`${base}/api/public/account/delete`, {
+      method: 'POST',
+      headers: { cookie: custCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'WrongPassword' }),
+    });
+    assert.equal(badDel.status, 403);
+
+    // Valid password deletes account and anonymizes order PII
+    const okDel = await fetch(`${base}/api/public/account/delete`, {
+      method: 'POST',
+      headers: { cookie: custCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'StrongPassword123' }),
+    });
+    assert.equal(okDel.status, 200);
+    const anonOrd = app.data.orders.find((o) => o.id === 'ord-p2-1');
+    assert.equal(anonOrd.accountId, null);
+    assert.equal(anonOrd.customerName, 'عميل محذوف');
+    assert.equal(anonOrd.phone, '');
+    assert.equal(anonOrd.address, '');
+    assert.equal(anonOrd.total, 100);
+    assert.equal(anonOrd.items.length, 1);
+
+    // Session invalidated
+    const afterMe = await fetch(`${base}/api/public/account/me`, { headers: { cookie: custCookie } });
+    assert.equal(afterMe.status, 401);
+
+    // Warehouse rename RBAC & audit log
+    const whList = await (await fetch(`${base}/api/warehouses`, { headers: { cookie: ownerCookie } })).json();
+    const whId = whList.warehouses[0].id;
+    const staffRename = await fetch(`${base}/api/warehouses/${whId}`, {
+      method: 'PUT',
+      headers: { cookie: staffCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Unauthorized Name' }),
+    });
+    assert.equal(staffRename.status, 403);
+
+    const ownerRename = await fetch(`${base}/api/warehouses/${whId}`, {
+      method: 'PUT',
+      headers: { cookie: ownerCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'المخزن الرئيسي المحدّث' }),
+    });
+    assert.equal(ownerRename.status, 200);
+    const renamed = await ownerRename.json();
+    assert.equal(renamed.warehouse.name, 'المخزن الرئيسي المحدّث');
+    assert.equal(app.data.auditLogs.some((e) => e.action === 'warehouse.update' && e.entityId === whId), true);
   } finally {
     await app.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });

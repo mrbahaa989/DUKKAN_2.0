@@ -34,12 +34,14 @@ else
   # Standalone (non-Docker) offline consistent backup
   echo "[backup] Running standalone verified backup..."
   DATA_DIR="${DATA_DIR:-$APP_DIR/data}" BACKUP_DIR="$BACKUP_DIR" \
+    BACKUP_ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY:-}" \
+    MONITOR_ALERT_WEBHOOK_URL="${MONITOR_ALERT_WEBHOOK_URL:-}" \
     node "$APP_DIR/scripts/scheduled-backup.mjs" --json > "$BACKUP_DIR/last-backup.json"
   BACKUP_PREFIX="$(node -e "const fs=require('fs'); try { const r=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); process.stdout.write(r.prefix||''); } catch {}" "$BACKUP_DIR/last-backup.json")"
   if [ -n "$BACKUP_PREFIX" ]; then
     TMP_STAGE="$(mktemp -d)"
     trap 'rm -rf "$TMP_STAGE"' EXIT
-    for ext in json db sha256; do
+    for ext in json json.enc db sha256; do
       if [ -f "$BACKUP_DIR/$BACKUP_PREFIX.$ext" ]; then cp "$BACKUP_DIR/$BACKUP_PREFIX.$ext" "$TMP_STAGE/"; fi
     done
     tar -czf "$ARCHIVE" -C "$TMP_STAGE" .
@@ -55,10 +57,16 @@ find "$BACKUP_DIR" -name 'dukkan-backup-*.tar.gz' -type f -mtime +"$KEEP_DAYS" -
 if [ -n "$REMOTE_DEST" ] && [ -f "$ARCHIVE" ]; then
   if command -v rclone >/dev/null 2>&1; then
     echo "[backup] Uploading off-machine copy to $REMOTE_DEST"
-    rclone copy "$ARCHIVE" "$REMOTE_DEST"
+    if ! rclone copy "$ARCHIVE" "$REMOTE_DEST"; then
+      if [ -n "${MONITOR_ALERT_WEBHOOK_URL:-}" ]; then
+        node -e "import('$APP_DIR/src/backups-helper.js').then(m => m.sendMonitoringAlert({ url: process.env.MONITOR_ALERT_WEBHOOK_URL, event: 'backup.offsite_failed', payload: { archive: '$ARCHIVE' } }))" || true
+      fi
+      exit 1
+    fi
   else
     echo "[backup] WARNING: BACKUP_RCLONE_REMOTE is set but rclone is not installed."
   fi
 fi
 
 echo "[backup] Done."
+

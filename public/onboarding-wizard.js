@@ -304,6 +304,15 @@
           method: 'PUT',
           body: { currency: state.currency, taxRate: state.taxRate, taxIncluded: state.taxIncluded },
         });
+        if (state.warehouseName) {
+          const whRes = await api('/api/warehouses').catch(() => ({ warehouses: [] }));
+          const list = Array.isArray(whRes.warehouses) ? whRes.warehouses : [];
+          if (list.length > 0 && list[0].name !== state.warehouseName) {
+            await api(`/api/warehouses/${encodeURIComponent(list[0].id)}`, { method: 'PUT', body: { name: state.warehouseName } });
+          } else if (list.length === 0) {
+            await api('/api/warehouses', { method: 'POST', body: { name: state.warehouseName, code: 'MAIN' } });
+          }
+        }
       } else if (step === 2) {
         state.sampleProductName = ($('#wPName', d).value || '').trim();
         state.sampleProductPrice = ($('#wPPrice', d).value || '').trim();

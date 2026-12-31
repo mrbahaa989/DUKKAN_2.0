@@ -7,6 +7,7 @@ import {
   createServerSession,
   verifyServerSession,
   revokeServerSession,
+  revokeUserSessions,
   parseCookies,
   RateLimiter,
   BackoffLimiter,
@@ -395,6 +396,31 @@ export function createStoreCustomerHandler({ data, clean, send, readJson, save, 
       acct.updatedAt = new Date().toISOString();
       save();
       return send(res, 200, { ok: true, account: sanitizeAccount(acct) });
+    }
+
+    if ((p === '/api/public/account/delete' && method === 'POST') || (p === '/api/public/account' && method === 'DELETE')) {
+      const b = await readJson(req);
+      const pw = String(b.password || '');
+      if (!pw) return send(res, 400, { error: 'يرجى إدخال كلمة المرور لتأكيد حذف الحساب.' });
+      const ok = await verifyPasswordAsync(pw, acct.passwordHash);
+      if (!ok) return send(res, 403, { error: 'كلمة المرور غير صحيحة.' });
+      const acctId = acct.id;
+      if (Array.isArray(data.orders)) {
+        for (const o of data.orders) {
+          if (o && o.accountId === acctId) {
+            o.accountId = null;
+            o.customerName = 'عميل محذوف';
+            o.phone = '';
+            o.address = '';
+            o.note = '';
+            o.anonymizedAt = new Date().toISOString();
+          }
+        }
+      }
+      revokeUserSessions(data.storeSessions, acctId);
+      data.storeAccounts = (data.storeAccounts || []).filter((x) => x.id !== acctId);
+      save();
+      return send(res, 200, { ok: true, deleted: true }, { 'set-cookie': cookie(req, CUSTOMER_COOKIE, '', 0, '/', env) });
     }
 
     if (p === '/api/public/account/addresses' && method === 'POST') {

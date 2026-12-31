@@ -102,6 +102,10 @@
       acctAddrUse: 'استخدام عند الطلب',
       acctNoAddr: 'لم تقم بحفظ أي عناوين بعد.',
       acctWelcome: 'مرحبًا',
+      acctDeleteTitle: 'حذف الحساب نهائيًا',
+      acctDeleteHint: 'سيتم حذف بيانات الدخول والعناوين المحفوظة وإخفاء بياناتك الشخصية من الطلبات السابقة مع الاحتفاظ بسجلات الفواتير المحاسبية.',
+      acctDeletePassPh: 'أدخل كلمة المرور للتأكيد',
+      acctDeleteBtn: 'تأكيد حذف الحساب',
 
       // Tracking page
       trackTitle: 'تتبع حالة طلبك',
@@ -359,6 +363,10 @@
       acctAddrUse: 'Use at checkout',
       acctNoAddr: 'You have not saved any addresses yet.',
       acctWelcome: 'Welcome',
+      acctDeleteTitle: 'Delete account permanently',
+      acctDeleteHint: 'Your login credentials and saved addresses will be removed and personal data anonymized on past orders, while financial invoice totals are retained.',
+      acctDeletePassPh: 'Enter password to confirm',
+      acctDeleteBtn: 'Confirm delete account',
 
       // Tracking page
       trackTitle: 'Track your order',

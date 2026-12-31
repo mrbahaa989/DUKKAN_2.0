@@ -26,6 +26,7 @@ import {
 } from './eta-builders.js';
 import { encryptSecret } from './secrets-vault.js';
 import { round2 } from './money.js';
+import { sendMonitoringAlert } from './backups-helper.js';
 
 export {
   getEtaEnvConfig,
@@ -276,6 +277,18 @@ export function createEtaHandlers({ data, send, readJson, save, dayOf, recordAud
     }
 
     if (submitted || failed || results.length) save();
+    const alertUrl = String(env.MONITOR_ALERT_WEBHOOK_URL || '').trim();
+    if (failed > 0 && alertUrl) {
+      const terminalCount = data.etaQueue.filter((q) => q.status === 'error').length;
+      if (terminalCount > 0) {
+        sendMonitoringAlert({
+          url: alertUrl,
+          event: 'eta.queue_failed',
+          payload: { failedBatch: failed, terminalErrors: terminalCount, environment: rt.environment },
+          fetchImpl,
+        }).catch(() => {});
+      }
+    }
     return { submitted, failed, environment: rt.environment, results };
   }
 

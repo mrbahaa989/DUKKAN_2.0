@@ -72,7 +72,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/server-unsigned.apk"
 
       # Ordinary CI builds unsigned APKs; the release workflow requires signing secrets.
-      - name: Sign the APKs
+      - name: Sign the APKs & generate SHA-256 checksums
         id: sign
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -84,7 +84,11 @@ jobs:
               echo "::error::ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD are required for Android release builds."
               exit 1
             fi
-            echo "::warning::APKs compiled without signing; configure signing secrets to publish release APKs."
+            echo "::warning::APKs compiled without signing; configure ANDROID_KEYSTORE_BASE64 & ANDROID_KEYSTORE_PASSWORD to publish signed release APKs."
+            cp "$RUNNER_TEMP/rep-unsigned.apk" "dukkan-rep-unsigned.apk"
+            cp "$RUNNER_TEMP/server-unsigned.apk" "dukkan-server-unsigned.apk"
+            sha256sum dukkan-rep-unsigned.apk dukkan-server-unsigned.apk > SHA256SUMS-android.txt
+            echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           ALIAS="${KEYSTORE_ALIAS:-dukkan}"
@@ -104,14 +108,29 @@ jobs:
               --out "dukkan-$app.apk" "$RUNNER_TEMP/$app-aligned.apk"
             "$TOOLS/apksigner" verify "dukkan-$app.apk"
           done
-          rm "$RUNNER_TEMP/release.p12"
+          rm -f "$RUNNER_TEMP/release.p12"
+          sha256sum dukkan-rep.apk dukkan-server.apk > SHA256SUMS-android.txt
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
         if: steps.sign.outputs.signed == 'true'
         with:
           name: dukkan-apks
           path: |
             dukkan-server.apk
             dukkan-rep.apk
+            SHA256SUMS-android.txt
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload unsigned test APKs (non-release only)
+        uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'false' && github.event_name == 'workflow_dispatch'
+        with:
+          name: dukkan-apks-unsigned-test
+          path: |
+            dukkan-server-unsigned.apk
+            dukkan-rep-unsigned.apk
+            SHA256SUMS-android.txt
+          retention-days: 7

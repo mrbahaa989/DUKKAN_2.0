@@ -4,7 +4,7 @@ import { send, readJson } from './http.js';
 import { ensureUnitsAndBatches, setProductUnits, upsertBatch, getExpiringBatches } from './units-batches.js';
 import { ensureParties, upsertParty, getPartyStatement } from './parties.js';
 import { ensureWarehouses, createWarehouse, createTransfer, receiveTransfer, rejectTransfer, getWarehouseStock } from './warehouses.js';
-import { ensureAuditAndShifts, findOpenShift, openShift, closeShift, calculateShiftExpectedCash } from './audit-shifts.js';
+import { ensureAuditAndShifts, findOpenShift, openShift, closeShift, calculateShiftExpectedCash, recordAudit } from './audit-shifts.js';
 import { round3 } from './money.js';
 
 export function createOperationsHandlers({ data, clean, normDigits, save, books, notify }) {
@@ -95,6 +95,20 @@ export function createOperationsHandlers({ data, clean, normDigits, save, books,
       if (out.error) return send(res, 400, { error: out.error });
       save();
       return send(res, 201, { warehouse: out.warehouse });
+    }
+    const whMatch = p.match(/^\/api\/warehouses\/([\w-]+)$/);
+    if (whMatch && method === 'PUT') {
+      if (!owner) return send(res, 403, { error: 'Only the owner can update a warehouse' });
+      const b = await readJson(req);
+      const wh = (data.warehouses || []).find((w) => w.id === whMatch[1]);
+      if (!wh) return send(res, 404, { error: 'المخزن غير موجود' });
+      const nextName = clean(b.name, 100);
+      if (!nextName) return send(res, 400, { error: 'اسم المخزن مطلوب' });
+      const prevName = wh.name;
+      wh.name = nextName;
+      recordAudit(data, { action: 'warehouse.update', entity: 'warehouse', entityId: wh.id, actor: req.actor, before: { name: prevName }, after: { name: nextName } });
+      save();
+      return send(res, 200, { warehouse: wh });
     }
     if (p === '/api/transfers' && method === 'GET') {
       return send(res, 200, { transfers: (data.transfers || []).slice(0, 200) });
