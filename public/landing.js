@@ -201,7 +201,7 @@
   if (tourPrev) tourPrev.addEventListener('click', () => renderTour(tourIndex - 1));
   if (tourNext) tourNext.addEventListener('click', () => renderTour(tourIndex + 1));
 
-  // Transparent ROI / Savings Calculator (vs Smart Core monthly SaaS plan 10,000 EGP)
+  // Transparent ROI / Savings Calculator (vs Smart Core monthly SaaS plan 750 EGP)
   const roiInvoices = $('#roiInvoices');
   const roiAvg = $('#roiAvg');
   const roiWaste = $('#roiWaste');
@@ -220,7 +220,7 @@
     const leakRecovered = monthlySales * (leakPct / 100) * 0.6; // conservative 60% reduction
     const monthlySave = wasteRecovered + leakRecovered;
     const annualSave = monthlySave * 12;
-    const roiRatio = monthlySave > 0 ? monthlySave / 10000 : 0;
+    const roiRatio = monthlySave > 0 ? monthlySave / 750 : 0;
 
     const setTxt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     setTxt('#roiInvoicesVal', `${fmtInt(invPerDay)} فاتورة`);
@@ -238,11 +238,11 @@
   });
   updateRoi();
 
-  // Unified SaaS pricing cycle toggle (monthly / yearly)
+  // Unified SaaS pricing cycle toggle (monthly / yearly) — synced with src/saas-plans.js
   const SAAS_PRICES = {
-    starter: { monthly: 10000, yearly: 100000 },
-    scale: { monthly: 20000, yearly: 200000 },
-    enterprise: { monthly: 35000, yearly: 350000 },
+    starter: { monthly: 750, yearly: 7500 },
+    scale: { monthly: 2900, yearly: 29000 },
+    enterprise: { monthly: 7900, yearly: 79000 },
   };
   const cycleButtons = [...document.querySelectorAll('[data-billing-cycle]')];
   function applyBillingCycle(cycle) {

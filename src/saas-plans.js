@@ -31,8 +31,8 @@ export const SAAS_PLANS = Object.freeze({
     id: 'starter',
     nameAr: 'البداية الذكية (Smart)',
     nameEn: 'Smart Core',
-    monthlyPrice: 10000,
-    yearlyPrice: 100000,
+    monthlyPrice: 750,
+    yearlyPrice: 7500,
     currency: 'EGP',
     limits: {
       maxProducts: null,
@@ -96,8 +96,8 @@ export const SAAS_PLANS = Object.freeze({
     legacy: true,
     nameAr: 'أعمال قديم (Business)',
     nameEn: 'Business (Legacy)',
-    monthlyPrice: 4500,
-    yearlyPrice: 45000,
+    monthlyPrice: 1800,
+    yearlyPrice: 18000,
     currency: 'EGP',
     limits: {
       maxProducts: 50000,
@@ -132,8 +132,8 @@ export const SAAS_PLANS = Object.freeze({
     popular: true,
     nameAr: 'النمو والسلاسل (Growth)',
     nameEn: 'Growth & Scale',
-    monthlyPrice: 20000,
-    yearlyPrice: 200000,
+    monthlyPrice: 2900,
+    yearlyPrice: 29000,
     currency: 'EGP',
     limits: {
       maxProducts: null,
@@ -169,8 +169,8 @@ export const SAAS_PLANS = Object.freeze({
     id: 'enterprise',
     nameAr: 'المؤسسات الكبرى (Enterprise)',
     nameEn: 'Enterprise',
-    monthlyPrice: 35000,
-    yearlyPrice: 350000,
+    monthlyPrice: 7900,
+    yearlyPrice: 79000,
     currency: 'EGP',
     limits: {
       maxProducts: null,

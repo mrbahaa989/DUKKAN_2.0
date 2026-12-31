@@ -9,6 +9,8 @@ import { buildWhatsAppTemplatePayload, isWhatsAppOptOut } from '../src/whatsapp.
 import { encryptSnapshotPayload, decryptSnapshotPayload, computeBackupHealth, writeSnapshot, sendMonitoringAlert } from '../src/backups-helper.js';
 import { runScheduledBackup } from '../scripts/scheduled-backup.mjs';
 import { restoreBackupFile } from '../scripts/restore-backup.mjs';
+import { SAAS_PLANS } from '../src/saas-plans.js';
+import { evaluateScaleStatus } from '../src/system-telemetry.js';
 
 test('Paymob freshness and amount/currency guards block stale or mismatched payloads', () => {
   const now = Date.parse('2026-12-30T12:00:00Z');
@@ -298,6 +300,57 @@ test('Customer self-delete anonymizes PII while preserving order totals, and war
     const renamed = await ownerRename.json();
     assert.equal(renamed.warehouse.name, 'المخزن الرئيسي المحدّث');
     assert.equal(app.data.auditLogs.some((e) => e.action === 'warehouse.update' && e.entityId === whId), true);
+  } finally {
+    await app.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('Pricing matches across src/saas-plans.js, landing.js, and landing-schema.json; Enterprise metrics & scale alerts work', async () => {
+  // Pricing drift guard
+  const landingJs = fs.readFileSync(path.resolve('public/landing.js'), 'utf8');
+  for (const id of ['starter', 'scale', 'enterprise']) {
+    const p = SAAS_PLANS[id];
+    assert.ok(landingJs.includes(`${id}: { monthly: ${p.monthlyPrice}, yearly: ${p.yearlyPrice} }`), `landing.js out of sync for ${id}`);
+  }
+  const schema = JSON.parse(fs.readFileSync(path.resolve('public/landing-schema.json'), 'utf8'));
+  assert.equal(schema.offers.lowPrice, String(SAAS_PLANS.starter.monthlyPrice));
+  assert.equal(schema.offers.highPrice, String(SAAS_PLANS.enterprise.monthlyPrice));
+  assert.ok(SAAS_PLANS.starter.monthlyPrice < SAAS_PLANS.scale.monthlyPrice);
+  assert.ok(SAAS_PLANS.scale.monthlyPrice < SAAS_PLANS.enterprise.monthlyPrice);
+
+  // Scale status thresholds
+  assert.equal(evaluateScaleStatus({ counts: { sales: 100, products: 50 }, memoryMb: { heapUsed: 80 }, dbSizeMb: 2 }).level, 'healthy');
+  assert.equal(evaluateScaleStatus({ counts: { sales: 60000, products: 50 }, memoryMb: { heapUsed: 80 }, dbSizeMb: 2 }).level, 'monitor');
+  assert.equal(evaluateScaleStatus({ counts: { sales: 200000, products: 50 }, memoryMb: { heapUsed: 80 }, dbSizeMb: 2 }).level, 'scale_recommended');
+
+  // Prometheus /api/system/metrics & enriched /api/system/health-deep
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-ent-metrics-'));
+  const app = createApp({ dataDir });
+  const port = await app.start(0, '127.0.0.1');
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    assert.equal((await fetch(`${base}/api/system/metrics`)).status, 401);
+    const setup = await fetch(`${base}/api/setup`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ businessName: 'Enterprise Test', businessType: 'supermarket', password: 'Owner-Strong-Password-2026', lang: 'ar' }),
+    });
+    const ownerCookie = (setup.headers.get('set-cookie') || '').split(';')[0];
+
+    const deep = await (await fetch(`${base}/api/system/health-deep`, { headers: { cookie: ownerCookie } })).json();
+    assert.equal(deep.ok, true);
+    assert.ok(deep.cpu && typeof deep.cpu.cores === 'number');
+    assert.ok(deep.db && typeof deep.db.sizeMb === 'number');
+    assert.ok(deep.scale && deep.scale.level === 'healthy');
+
+    const metricsRes = await fetch(`${base}/api/system/metrics`, { headers: { cookie: ownerCookie } });
+    assert.equal(metricsRes.status, 200);
+    assert.match(metricsRes.headers.get('content-type') || '', /text\/plain/);
+    const metricsText = await metricsRes.text();
+    assert.match(metricsText, /dukkan_uptime_seconds/);
+    assert.match(metricsText, /dukkan_db_size_mb/);
+    assert.match(metricsText, /dukkan_scale_status 0/);
   } finally {
     await app.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });

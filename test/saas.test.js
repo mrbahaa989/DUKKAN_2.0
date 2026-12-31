@@ -57,9 +57,9 @@ test('multi-tenant SaaS signup isolates databases, cookies, plans, upgrades, and
   await withSaasServer(async ({ base, dataDir }) => {
     // Public plans & signup page render cleanly
     const plansRes = await (await fetch(`${base}/api/saas/plans`)).json();
-    assert.ok(plansRes.plans.some((p) => p.id === 'starter' && p.monthlyPrice === 10000));
-    assert.ok(plansRes.plans.some((p) => p.id === 'scale' && p.monthlyPrice === 20000));
-    assert.ok(plansRes.plans.some((p) => p.id === 'enterprise' && p.monthlyPrice === 35000));
+    assert.ok(plansRes.plans.some((p) => p.id === 'starter' && p.monthlyPrice === 750));
+    assert.ok(plansRes.plans.some((p) => p.id === 'scale' && p.monthlyPrice === 2900));
+    assert.ok(plansRes.plans.some((p) => p.id === 'enterprise' && p.monthlyPrice === 7900));
     assert.equal((await fetch(`${base}/signup`)).status, 200);
     assert.equal((await fetch(`${base}/admin`)).status, 200);
 

@@ -43,7 +43,7 @@ import { createPosEngine } from './pos-engine.js';
 import { createOperationsHandlers } from './routes-operations.js';
 import { round2, round3 } from './money.js';
 import { createGrowthSuite, ensureGrowthState, decorateProductPricing, DEFAULT_RECEIPT_TEMPLATE } from './growth-suite.js';
-import { writeSnapshot, listSnapshots, computeBackupHealth } from './backups-helper.js';
+import { writeSnapshot, listSnapshots } from './backups-helper.js';
 import { ensureFieldReps, getRepByActor } from './field-reps.js';
 import { createRepsHandlers } from './routes-reps.js';
 import { claimRepPairing, verifyRepDeviceToken, repServerProof, getRepAppRelease } from './rep-security.js';
@@ -51,7 +51,7 @@ import { createCatalogIndex } from './catalog-index.js';
 import { createCommandCenter, ensureCommandState } from './command-center.js';
 import { createEnterpriseSuite, ensureEnterpriseState } from './enterprise-suite.js';
 import { getPaymobConfig } from './saas-paymob.js';
-import { checkIntegrationsReadiness } from './integrations-readiness.js';
+import { buildDeepHealth, formatPrometheusMetrics } from './system-telemetry.js';
 
 export { parseCsv };
 
@@ -815,28 +815,14 @@ export function createApp({ dataDir, setupToken = process.env.SETUP_TOKEN || '',
 
       if (p === '/api/system/health-deep' && method === 'GET') {
         if (who !== 'owner') return send(res, 403, { error: 'Owner access required' });
-        const etaQ = Array.isArray(data.etaQueue) ? data.etaQueue : [];
-        const mem = process.memoryUsage();
-        return send(res, 200, {
-          version: VERSION,
-          uptimeSec: Math.round(process.uptime()),
-          checkedAt: new Date().toISOString(),
-          memoryMb: { rss: Math.round(mem.rss / 1048576), heapUsed: Math.round(mem.heapUsed / 1048576) },
-          counts: {
-            products: (data.products || []).length,
-            sales: (data.sales || []).length,
-            orders: (data.orders || []).length,
-            parties: (data.parties || []).length,
-            customers: (data.storeCustomers || []).length,
-            whatsappOptOuts: (data.whatsappOptOuts || []).length,
-          },
-          etaQueue: {
-            total: etaQ.length,
-            queued: etaQ.filter((q) => q.status === 'queued').length,
-            error: etaQ.filter((q) => q.status === 'error' || q.status === 'invalid').length,
-          },
-          backup: computeBackupHealth(backupDirPath()),
-          integrations: checkIntegrationsReadiness(env),
+        return send(res, 200, buildDeepHealth({ data, dataDir, backupDir: backupDirPath(), env }));
+      }
+      if (p === '/api/system/metrics' && method === 'GET') {
+        if (who !== 'owner') return send(res, 403, { error: 'Owner access required' });
+        const snap = buildDeepHealth({ data, dataDir, backupDir: backupDirPath(), env });
+        return send(res, 200, formatPrometheusMetrics(snap), {
+          'content-type': 'text/plain; version=0.0.4; charset=utf-8',
+          'cache-control': 'no-store',
         });
       }
 

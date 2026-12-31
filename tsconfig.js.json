@@ -41,6 +41,7 @@
     "src/eta-builders.js",
     "src/eta-client.js",
     "src/eta.js",
+    "src/field-reps-analytics.js",
     "src/field-reps.js",
     "src/fleet-agent.js",
     "src/fleet.js",
@@ -86,6 +87,7 @@
     "src/sync-apply.js",
     "src/sync-devices.js",
     "src/sync-protocol.js",
+    "src/system-telemetry.js",
     "src/units-batches.js",
     "src/warehouses.js",
     "src/whatsapp.js"
