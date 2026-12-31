@@ -18,11 +18,11 @@
   };
   const PLAN_LABELS = {
     trial: 'تجريبية',
-    starter: 'البداية الذكية (10,000 ج)',
+    starter: 'البداية الذكية (750 ج)',
     pro: 'احترافي قديم (599 ج)',
-    business: 'أعمال قديم (4,500 ج)',
-    scale: 'النمو والسلاسل (20,000 ج)',
-    enterprise: 'المؤسسات (35,000 ج)',
+    business: 'أعمال قديم (1,800 ج)',
+    scale: 'النمو والسلاسل (2,900 ج)',
+    enterprise: 'المؤسسات (7,900 ج)',
   };
   const DEPLOY_LABELS = {
     desktop: 'جهاز محل (EXE/محلي)',
@@ -191,9 +191,9 @@
         </select></label>
         <label class="field">الباقة<select name="plan">
           <option value="trial">تجريبية (14 يوم)</option>
-          <option value="starter">البداية الذكية (10,000 ج)</option>
-          <option value="scale" selected>النمو والسلاسل (20,000 ج)</option>
-          <option value="enterprise">المؤسسات (35,000 ج)</option>
+          <option value="starter">البداية الذكية (750 ج)</option>
+          <option value="scale" selected>النمو والسلاسل (2,900 ج)</option>
+          <option value="enterprise">المؤسسات (7,900 ج)</option>
         </select></label>
       </div>
       <div class="grid2">
@@ -417,9 +417,9 @@
       <div class="grid2">
         <label class="field">الباقة<select name="plan">
           <option value="trial">تجريبية (14 يوم)</option>
-          <option value="starter" selected>البداية الذكية (10,000 ج)</option>
-          <option value="scale">النمو والسلاسل (20,000 ج)</option>
-          <option value="enterprise">المؤسسات (35,000 ج)</option>
+          <option value="starter" selected>البداية الذكية (750 ج)</option>
+          <option value="scale">النمو والسلاسل (2,900 ج)</option>
+          <option value="enterprise">المؤسسات (7,900 ج)</option>
         </select></label>
         <label class="field">الدورة<select name="billingCycle">
           <option value="monthly">شهري</option>
@@ -645,7 +645,7 @@
         <label class="field">نص الرسالة<textarea name="message" required rows="3" maxlength="800"></textarea></label>
         <div class="grid2">
           <label class="field">الأهمية<select name="severity"><option value="info">معلومة</option><option value="warning">تنبيه</option><option value="critical">هام جدًا</option></select></label>
-          <label class="field">الفئة المستهدفة<select name="targetPlan"><option value="all">كل الباقات</option><option value="trial">تجريبية</option><option value="starter">البداية الذكية (10,000 ج)</option><option value="scale">النمو والسلاسل (20,000 ج)</option><option value="enterprise">المؤسسات (35,000 ج)</option></select></label>
+          <label class="field">الفئة المستهدفة<select name="targetPlan"><option value="all">كل الباقات</option><option value="trial">تجريبية</option><option value="starter">البداية الذكية (750 ج)</option><option value="scale">النمو والسلاسل (2,900 ج)</option><option value="enterprise">المؤسسات (7,900 ج)</option></select></label>
         </div>
         <button class="btn primary sm" type="submit">نشر الرسالة</button>
       </form>
@@ -761,7 +761,7 @@
     },
     {
       title: '6. دليل البيع والإقناع والرد على الاعتراضات (Sales Playbook)',
-      body: 'استهدف محلات ومجموعات مبيعاتها اليومية فوق 30 ألف جنيه أو لديها فرعين فأكثر. اعرض النظام في 5 دقائق من زاوية «حماية الأرباح» لا الكاشير: افتح المدير المالي، رادار مكافحة التلاعب، وقفل الشهر للمحاسب، واستخدم حاسبة ROI في /landing لإثبات أن النظام يسترد ثمنه في أيام. الردود السريعة: «السعر غالي» ← بيمنع خصومات وهدر ومرتجعات بأضعاف الاشتراك. «النت بيقطع» ← يشتغل أوفلاين 100%. «خايف على بياناتي» ← تشفير AES-256-GCM وسلسلة تدقيق SHA-256 ونسخ احتياطي مشفر. السلم الرسمي: البداية الذكية 10,000 ج/شهر (100 ألف/سنة) · النمو والسلاسل 20,000 ج/شهر (200 ألف/سنة) · المؤسسات 35,000 ج/شهر (350 ألف/سنة).',
+      body: 'استهدف محلات ومجموعات مبيعاتها اليومية فوق 30 ألف جنيه أو لديها فرعين فأكثر. اعرض النظام في 5 دقائق من زاوية «حماية الأرباح» لا الكاشير: افتح المدير المالي، رادار مكافحة التلاعب، وقفل الشهر للمحاسب، واستخدم حاسبة ROI في /landing لإثبات أن النظام يسترد ثمنه في أيام. الردود السريعة: «السعر غالي» ← بيمنع خصومات وهدر ومرتجعات بأضعاف الاشتراك. «النت بيقطع» ← يشتغل أوفلاين 100%. «خايف على بياناتي» ← تشفير AES-256-GCM وسلسلة تدقيق SHA-256 ونسخ احتياطي مشفر. السلم الرسمي: البداية الذكية 750 ج/شهر (7,500/سنة) · النمو والسلاسل 2,900 ج/شهر (29,000/سنة) · المؤسسات 7,900 ج/شهر (79,000/سنة).',
     },
     {
       title: '7. قائمة التحقق السريعة قبل تسليم العميل ومتابعة ما بعد البيع',
@@ -783,9 +783,9 @@
           <div class="grid2">
             <label class="field">كود المتجر (storeCode)<input name="storeCode" class="ltr mono" maxlength="40" placeholder="STR-A1B2C3"></label>
             <label class="field">الباقة<select name="plan">
-              <option value="starter">البداية الذكية (10,000 ج)</option>
-              <option value="scale">النمو والسلاسل (20,000 ج)</option>
-              <option value="enterprise" selected>المؤسسات (35,000 ج)</option>
+              <option value="starter">البداية الذكية (750 ج)</option>
+              <option value="scale">النمو والسلاسل (2,900 ج)</option>
+              <option value="enterprise" selected>المؤسسات (7,900 ج)</option>
             </select></label>
           </div>
           <div class="grid3">

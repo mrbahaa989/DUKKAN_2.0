@@ -63,6 +63,7 @@ export function createBooksReports({ data, CODES, ensure, acc, partyOf, signed, 
   function balanceSheet(to = '') {
     ensure();
     const m = totalsByAccount({ to });
+    /** @type {{ asset: any[], liability: any[], equity: any[] }} */
     const grp = { asset: [], liability: [], equity: [] };
     let profitMinor = 0;
     for (const a of data.accounts) {
@@ -157,6 +158,7 @@ export function createBooksReports({ data, CODES, ensure, acc, partyOf, signed, 
     const sorted = data.journalEntries.slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.no - y.no));
     const cashAccObj = acc(CODES.CASH);
     const bankAccObj = acc(CODES.BANK);
+    /** @type {Record<string, { key: string, name: string, opening: number, run: number, rows: any[], totalIn: number, totalOut: number }>} */
     const state = {
       [CODES.CASH]: { key: 'cash', name: cashAccObj.name, opening: from ? signedBal(cashAccObj, prior.get(CODES.CASH)) : 0, run: from ? signedBal(cashAccObj, prior.get(CODES.CASH)) : 0, rows: [], totalIn: 0, totalOut: 0 },
       [CODES.BANK]: { key: 'bank', name: bankAccObj.name, opening: from ? signedBal(bankAccObj, prior.get(CODES.BANK)) : 0, run: from ? signedBal(bankAccObj, prior.get(CODES.BANK)) : 0, rows: [], totalIn: 0, totalOut: 0 },

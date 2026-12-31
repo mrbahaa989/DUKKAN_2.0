@@ -9,7 +9,10 @@
     "build": "tsc -p tsconfig.json",
     "start": "node server.js",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.js.json --noEmit",
-    "lint": "tsc --noEmit && tsc -p tsconfig.js.json --noEmit && eslint .",
+    "typecheck:strict": "tsc -p tsconfig.strict.json --noEmit",
+    "format": "prettier --write src/app.js src/app-bootstrap.js src/app-static.js src/app-webhooks.js src/app-auth-routes.js src/store.js src/system-telemetry.js test/store-perf.test.js",
+    "format:check": "prettier --check src/app.js src/app-bootstrap.js src/app-static.js src/app-webhooks.js src/app-auth-routes.js src/store.js src/system-telemetry.js test/store-perf.test.js",
+    "lint": "tsc --noEmit && tsc -p tsconfig.js.json --noEmit && tsc -p tsconfig.strict.json --noEmit && eslint .",
     "lint:js": "eslint .",
     "test": "node --test test/*.test.js",
     "test:e2e": "node scripts/run-e2e.mjs",
@@ -29,6 +32,7 @@
     "@types/node": "^22.14.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.0.2"
   }
 }

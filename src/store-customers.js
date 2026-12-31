@@ -64,6 +64,7 @@ export function getActiveStoreCustomer(req, data) {
   return acct ? { account: acct, token, sessionId: hit.session?.id || '' } : null;
 }
 
+/** @param {any} data @param {any} b @param {any} clean @param {any} [account] */
 function buildValidatedOrder(data, b, clean, account = null) {
   const customerName = clean(b.customerName || account?.name || '', 100);
   const phone = clean(b.phone || account?.phone || '', 32);
@@ -97,7 +98,7 @@ function buildValidatedOrder(data, b, clean, account = null) {
   if (b.couponCode) {
     const chk = evaluateCoupon(data, b.couponCode, subtotal);
     if (chk.valid) {
-      couponDiscount = chk.discount;
+      couponDiscount = Number(chk.discount || 0);
       couponCode = chk.code;
       chk.coupon.usedCount = Number(chk.coupon.usedCount || 0) + 1;
     }
@@ -108,6 +109,7 @@ function buildValidatedOrder(data, b, clean, account = null) {
   const netBeforeDelivery = fromMinor(Math.max(0, subtotalMinor - toMinor(couponDiscount)));
   let deliveryFee = Math.max(0, r2(data.settings.deliveryFee || 0));
   let zoneName = '';
+  /** @type {number | null} */
   let etaMinutes = null;
   if (zone) {
     zoneName = zone.name;

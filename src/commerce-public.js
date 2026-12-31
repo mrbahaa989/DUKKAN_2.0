@@ -55,6 +55,7 @@ export function createCommercePublicHandler({ data, clean, send, readJson, save,
         return send(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة ولاء مطابقة للبيانات المدخلة.' });
       }
       const card = buildLoyaltyCard(data, party);
+      if (!card) return send(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة ولاء مطابقة للبيانات المدخلة.' });
       const recent = (card.history || []).slice(0, 6).map((h) => ({
         at: h.at,
         pointsEarned: h.pointsEarned,
@@ -120,7 +121,7 @@ export function createCommercePublicHandler({ data, clean, send, readJson, save,
       if (b.couponCode) {
         const chk = evaluateCoupon(data, b.couponCode, subtotal);
         if (chk.valid) {
-          couponDiscount = chk.discount;
+          couponDiscount = Number(chk.discount || 0);
           couponCode = chk.code;
           chk.coupon.usedCount = Number(chk.coupon.usedCount || 0) + 1;
         }
@@ -131,6 +132,7 @@ export function createCommercePublicHandler({ data, clean, send, readJson, save,
       const netBeforeDelivery = Math.max(0, r2(subtotal - couponDiscount));
       let deliveryFee = Math.max(0, r2(data.settings.deliveryFee || 0));
       let zoneName = '';
+      /** @type {number | null} */
       let etaMinutes = null;
       if (zone) {
         zoneName = zone.name;

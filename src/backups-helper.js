@@ -181,6 +181,7 @@ export function verifySnapshot(backupDir, fileName) {
       error: 'فشل التحقق من سلامة النسخة الاحتياطية (SHA-256 غير مطابق).',
     };
   }
+  /** @type {any} */
   let parsed = null;
   try {
     parsed = JSON.parse(raw.toString('utf8'));

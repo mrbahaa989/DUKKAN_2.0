@@ -67,7 +67,7 @@ export function createGrowthSuite({ data, dataDir, clean, normDigits, save, prod
       if (!target.startsWith(mediaDir + path.sep) || !fs.existsSync(target)) {
         return send(res, 404, { error: 'Not found' });
       }
-      const ext = filename.split('.').pop().toLowerCase();
+      const ext = (filename.split('.').pop() || '').toLowerCase();
       res.writeHead(200, {
         'content-type': EXT_TO_MIME[ext] || 'application/octet-stream',
         'x-content-type-options': 'nosniff',

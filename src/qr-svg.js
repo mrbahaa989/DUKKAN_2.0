@@ -58,7 +58,9 @@ function rsCompute(data, ecLen) {
 
 function pickVersion(byteLen) {
   for (let v = 1; v < VERSION_SPECS.length; v++) {
-    const cap = VERSION_SPECS[v].data - 2; // 4-bit mode + 8-bit length + 4-bit terminator
+    const spec = VERSION_SPECS[v];
+    if (!spec) continue;
+    const cap = spec.data - 2; // 4-bit mode + 8-bit length + 4-bit terminator
     if (byteLen <= cap) return v;
   }
   return -1;
@@ -165,6 +167,7 @@ export function buildQrMatrix(text) {
   const ver = pickVersion(raw.length);
   if (ver < 0) return null;
   const spec = VERSION_SPECS[ver];
+  if (!spec) return null;
   const n = spec.size;
 
   const grid = Array.from({ length: n }, () => new Uint8Array(n));

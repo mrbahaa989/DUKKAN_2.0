@@ -154,7 +154,7 @@ export const clientIp = (req, trustProxy = false) => {
   if (trusted) {
     const forwarded = req.headers['x-forwarded-for'];
     // A proxy APPENDS the address it saw. Everything before the last entry is whatever the client typed.
-    const last = typeof forwarded === 'string' ? forwarded.split(',').pop().trim() : '';
+    const last = typeof forwarded === 'string' ? (forwarded.split(',').pop() || '').trim() : '';
     if (last) return last;
   }
   return peer;
@@ -209,7 +209,9 @@ export function sendFile(res, full, headers = {}) {
     ...headers,
   };
   const hot = staticCache.get(full);
+  /** @type {any} */
   let entry = null;
+  /** @type {import('node:fs').Stats | null} */
   let stat = null;
   if (hot && Date.now() - hot.checkedAt < STATIC_STAT_TTL_MS) {
     entry = hot;
@@ -240,7 +242,7 @@ export function sendFile(res, full, headers = {}) {
     res.end(isHead ? undefined : entry.raw);
     return;
   }
-  baseHeaders['content-length'] = String(stat.size);
+  baseHeaders['content-length'] = String(stat ? stat.size : 0);
   res.writeHead(200, baseHeaders);
   if (isHead) { res.end(); return; }
   fs.createReadStream(full).pipe(res);

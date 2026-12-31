@@ -6,6 +6,10 @@ export function ensureAuditAndShifts(data) {
   if (!Array.isArray(data.shifts)) data.shifts = [];
 }
 
+/**
+ * @param {any} data
+ * @param {{ action: any, entity: any, entityId?: any, actor?: string, before?: any, after?: any, meta?: any }} opts
+ */
 export function recordAudit(data, { action, entity, entityId = null, actor = 'system', before = null, after = null, meta = null }) {
   ensureAuditAndShifts(data);
   const prev = data.auditLogs[0];
@@ -67,6 +71,7 @@ export function verifyAuditChain(data) {
   return { ok: true, checked, total: logs.length };
 }
 
+/** @param {any} data @param {string | null} [openedBy] */
 export function findOpenShift(data, openedBy = null) {
   ensureAuditAndShifts(data);
   if (openedBy) {

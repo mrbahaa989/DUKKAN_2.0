@@ -27,7 +27,11 @@ export function clearEtaTokenCache() {
   tokenCache.clear();
 }
 
-/** Resolve effective ETA credentials combining encrypted per-store vault + server env. */
+/**
+ * Resolve effective ETA credentials combining encrypted per-store vault + server env.
+ * @param {any} [data]
+ * @param {NodeJS.ProcessEnv} [env]
+ */
 export function resolveEtaRuntime(data = null, env = process.env) {
   const vc = data?.etaConfig && typeof data.etaConfig === 'object' ? data.etaConfig : {};
   const mode = vc.environment === 'production'

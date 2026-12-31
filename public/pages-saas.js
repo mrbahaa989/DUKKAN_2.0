@@ -94,11 +94,22 @@
     const defaultPlan = currentPlanId === 'trial' ? 'starter' : 'scale';
     const paymobReady = Boolean(info?.paymobConfigured);
     const ps = info?.paymentSettings || {};
-    const plans = [
-      { id: 'starter', name: 'البداية الذكية (Starter)', monthly: 10000, yearly: 100000 },
-      { id: 'scale', name: 'النمو والسلاسل (Scale)', monthly: 20000, yearly: 200000 },
-      { id: 'enterprise', name: 'المؤسسات (Enterprise)', monthly: 35000, yearly: 350000 },
+    const defaultPlans = [
+      { id: 'starter', name: 'البداية الذكية (Starter)', monthly: 750, yearly: 7500 },
+      { id: 'scale', name: 'النمو والسلاسل (Scale)', monthly: 2900, yearly: 29000 },
+      { id: 'enterprise', name: 'المؤسسات (Enterprise)', monthly: 7900, yearly: 79000 },
     ];
+    const livePlans = Array.isArray(info?.plans) ? info.plans : [];
+    const plans = defaultPlans.map((d) => {
+      const match = livePlans.find((lp) => lp.id === d.id);
+      if (!match) return d;
+      return {
+        id: d.id,
+        name: match.nameAr || d.name,
+        monthly: Number(match.monthlyPrice ?? d.monthly),
+        yearly: Number(match.yearlyPrice ?? d.yearly),
+      };
+    });
     let tab = paymobReady ? 'paymob' : 'manual';
 
     const d = dialog(`<div class="stack" style="gap:12px">

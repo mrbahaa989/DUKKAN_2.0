@@ -29,13 +29,13 @@ test('audit hash chain detects tampering accurately', () => {
   assert.ok(bad.brokenAt != null);
 });
 
-test('pricing plans scale up to 35,000 EGP/month and gate growth/enterprise features', () => {
-  assert.equal(SAAS_PLANS.starter.monthlyPrice, 10000);
-  assert.equal(SAAS_PLANS.starter.yearlyPrice, 100000);
-  assert.equal(SAAS_PLANS.scale.monthlyPrice, 20000);
-  assert.equal(SAAS_PLANS.scale.yearlyPrice, 200000);
-  assert.equal(SAAS_PLANS.enterprise.monthlyPrice, 35000);
-  assert.equal(SAAS_PLANS.enterprise.yearlyPrice, 350000);
+test('pricing plans scale up to 7,900 EGP/month and gate growth/enterprise features', () => {
+  assert.equal(SAAS_PLANS.starter.monthlyPrice, 750);
+  assert.equal(SAAS_PLANS.starter.yearlyPrice, 7500);
+  assert.equal(SAAS_PLANS.scale.monthlyPrice, 2900);
+  assert.equal(SAAS_PLANS.scale.yearlyPrice, 29000);
+  assert.equal(SAAS_PLANS.enterprise.monthlyPrice, 7900);
+  assert.equal(SAAS_PLANS.enterprise.yearlyPrice, 79000);
 
   const starterTenant = { status: 'active', plan: 'starter', currentPeriodEnd: new Date(Date.now() + 86400000 * 10).toISOString() };
   assert.equal(checkPlanAccess(starterTenant, {}, 'POST', '/api/enterprise/api-keys')?.status, 403);

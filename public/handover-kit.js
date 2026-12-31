@@ -3,12 +3,12 @@
   'use strict';
 
   const PLAN_PRICES = {
-    starter_m: '10,000',
-    starter_y: '100,000',
-    scale_m: '20,000',
-    scale_y: '200,000',
-    ent_m: '35,000',
-    ent_y: '350,000',
+    starter_m: '750',
+    starter_y: '7,500',
+    scale_m: '2,900',
+    scale_y: '29,000',
+    ent_m: '7,900',
+    ent_y: '79,000',
   };
 
   const ACTIVITY_CHECKLISTS = {

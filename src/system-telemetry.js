@@ -41,13 +41,22 @@ export function evaluateScaleStatus({ counts, memoryMb, dbSizeMb }) {
     alerts.push(msg);
     if (next === 'scale_recommended' || (next === 'monitor' && level === 'healthy')) level = next;
   };
-  if (counts.sales >= SCALE_THRESHOLDS.salesScale) bump('scale_recommended', 'Sales volume exceeds single-node SQLite recommendation; consider archiving or PostgreSQL.');
-  else if (counts.sales >= SCALE_THRESHOLDS.salesMonitor) bump('monitor', 'High invoice volume; monitor memory and backup duration.');
-  if (counts.products >= SCALE_THRESHOLDS.productsScale) bump('scale_recommended', 'Product catalog is very large; evaluate dedicated DB indexing.');
-  else if (counts.products >= SCALE_THRESHOLDS.productsMonitor) bump('monitor', 'Large product catalog; keep catalog ETag caching enabled.');
-  if (memoryMb.heapUsed >= SCALE_THRESHOLDS.heapScaleMb) bump('scale_recommended', 'Heap usage exceeds 1 GB; scale vertically or split tenants.');
+  if (counts.sales >= SCALE_THRESHOLDS.salesScale)
+    bump(
+      'scale_recommended',
+      'Sales volume exceeds single-node SQLite recommendation; consider archiving or PostgreSQL.'
+    );
+  else if (counts.sales >= SCALE_THRESHOLDS.salesMonitor)
+    bump('monitor', 'High invoice volume; monitor memory and backup duration.');
+  if (counts.products >= SCALE_THRESHOLDS.productsScale)
+    bump('scale_recommended', 'Product catalog is very large; evaluate dedicated DB indexing.');
+  else if (counts.products >= SCALE_THRESHOLDS.productsMonitor)
+    bump('monitor', 'Large product catalog; keep catalog ETag caching enabled.');
+  if (memoryMb.heapUsed >= SCALE_THRESHOLDS.heapScaleMb)
+    bump('scale_recommended', 'Heap usage exceeds 1 GB; scale vertically or split tenants.');
   else if (memoryMb.heapUsed >= SCALE_THRESHOLDS.heapMonitorMb) bump('monitor', 'Heap usage exceeds 512 MB.');
-  if (dbSizeMb >= SCALE_THRESHOLDS.dbScaleMb) bump('scale_recommended', 'Database size exceeds 512 MB; enable archival/external DB plan.');
+  if (dbSizeMb >= SCALE_THRESHOLDS.dbScaleMb)
+    bump('scale_recommended', 'Database size exceeds 512 MB; enable archival/external DB plan.');
   else if (dbSizeMb >= SCALE_THRESHOLDS.dbMonitorMb) bump('monitor', 'Database size exceeds 256 MB.');
   return { level, alerts };
 }
@@ -133,7 +142,7 @@ export function formatPrometheusMetrics(snapshot) {
     `dukkan_backup_healthy ${s.backup?.ok ? 1 : 0}`,
     '# HELP dukkan_scale_status Scale readiness indicator (0=healthy, 1=monitor, 2=scale_recommended).',
     '# TYPE dukkan_scale_status gauge',
-    `dukkan_scale_status ${s.scale?.level === 'scale_recommended' ? 2 : (s.scale?.level === 'monitor' ? 1 : 0)}`,
+    `dukkan_scale_status ${s.scale?.level === 'scale_recommended' ? 2 : s.scale?.level === 'monitor' ? 1 : 0}`,
     '',
   ];
   return lines.join('\n');

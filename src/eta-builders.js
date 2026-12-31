@@ -65,7 +65,12 @@ function getLineTaxBreakdown(sale, settings, productsById) {
   return { lines, totalMinor, taxTotalMinor, netInvoiceMinor, rate };
 }
 
-/** Resolve ETA receiver/buyer object supporting B2B (9-digit tax RIN) and B2C (optional/required national ID). */
+/**
+ * Resolve ETA receiver/buyer object supporting B2B (9-digit tax RIN) and B2C (optional/required national ID).
+ * @param {any} sale
+ * @param {any} [party]
+ * @param {any} [settings]
+ */
 function resolvePartyInfo(sale, party = null, settings = {}) {
   const taxNo = String(sale?.buyerTaxId || party?.taxNo || '').replace(/\D/g, '');
   const nationalId = String(sale?.buyerNationalId || party?.nationalId || '').replace(/\D/g, '');
@@ -290,7 +295,7 @@ export function validateEtaSale(sale, settings, productsById, format = 'einvoice
       message: `الفواتير الفردية بقيمة ${EINVOICE_NATIONAL_ID_THRESHOLD.toLocaleString('en-US')} ج.م فأكثر يُشترط لها رقم قومي للمشتري (14 رقمًا) أو رقم تسجيل ضريبي (B2B).`,
     });
   }
-  if (format === 'einvoice' && receiver.isBusiness && (!receiver.address.governate || !receiver.address.regionCity)) {
+  if (format === 'einvoice' && receiver.isBusiness && (!receiver.address?.governate || !receiver.address?.regionCity)) {
     issues.push({
       field: 'receiver.address',
       level: 'error',

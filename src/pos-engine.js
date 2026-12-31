@@ -110,31 +110,33 @@ export function createPosEngine({ data, clean, normDigits, save, product, move, 
     const subRaw = totalsFor(lines, 0).subtotal;
     const baseDisc = Math.max(0, round2(normDigits(b.discount)));
     let couponDiscount = 0;
+    /** @type {any} */
     let couponObj = null;
     if (b.couponCode) {
       const chk = evaluateCoupon(data, b.couponCode, Math.max(0, round2(subRaw - baseDisc)));
       if (!chk.valid) return { error: chk.error, code: 'coupon' };
-      couponDiscount = chk.discount;
+      couponDiscount = Number(chk.discount || 0);
       couponObj = chk.coupon;
     }
     const rp = redeemFor(b.partyId, b.redeemPoints, Math.max(0, round2(subRaw - baseDisc - couponDiscount)));
     const t = totalsFor(lines, round2(baseDisc + couponDiscount + rp.value));
 
-    const splitPrep = normalizeSalePayments(b, t.total, {
+    const splitPrep = normalizeSalePayments(b, t.total, /** @type {any} */ ({
       lookupParty: (id) => (id ? data.parties.find((x) => x.id === id) : null),
-    });
+    }));
     if (splitPrep && splitPrep.error) return { error: splitPrep.error, code: splitPrep.code || 'sale' };
 
     let prep;
     let method;
     let paid;
     let change;
+    /** @type {any[] | null} */
     let paymentsArr = null;
     if (splitPrep) {
       method = splitPrep.method;
       paid = splitPrep.paid;
       change = splitPrep.change;
-      paymentsArr = splitPrep.payments;
+      paymentsArr = splitPrep.payments ?? null;
       prep = { partyId: splitPrep.partyId, creditAmount: splitPrep.creditAmount };
     } else {
       try { prep = books.prepareSale(b, t.total, by); } catch (e) { return { error: e.message, code: e.code || 'sale' }; }
@@ -226,6 +228,7 @@ export function createPosEngine({ data, clean, normDigits, save, product, move, 
     if (couponObj) couponObj.usedCount = Number(couponObj.usedCount || 0) + 1;
 
     const reqWhId = clean(b.warehouseId || '', 80);
+    /** @type {any} */
     let validWh = null;
     if (reqWhId) {
       ensureWarehouses(data, data.settings?.lang);
@@ -278,11 +281,11 @@ export function createPosEngine({ data, clean, normDigits, save, product, move, 
     save({ catalog: false });
     opts.onUndo?.(restoreSnapshot); // lets the caller roll back if the write to disk fails
     if (typeof onSaleCreated === 'function') {
-      try { onSaleCreated(sale); } catch { /* non-blocking */ }
+      try { /** @type {any} */ (onSaleCreated)(sale); } catch { /* non-blocking */ }
     }
     if (typeof onWebhookEvent === 'function') {
       try {
-        onWebhookEvent('sale.created', {
+        /** @type {any} */ (onWebhookEvent)('sale.created', {
           saleId: sale.id, no: sale.no, total: sale.total, tax: sale.tax, method: sale.method,
           customer: sale.customer, warehouseId: sale.warehouseId || null, at: sale.at,
         });

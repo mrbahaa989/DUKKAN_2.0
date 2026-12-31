@@ -188,7 +188,7 @@ export function createBooks(ctx) {
     const m = method === 'cash' ? 'cash' : 'bank';
     const isCustomer = p.type === 'customer';
     const j = post({ ref: null, type: isCustomer ? 'receipt' : 'payment', memo: (isCustomer ? 'تحصيل من ' : 'سداد إلى ') + p.name, partyId: p.id, by, at, lines: isCustomer ? [{ accountCode: cashAcc(m), debit: amt }, { accountCode: CODES.AR, credit: amt }] : [{ accountCode: CODES.AP, debit: amt }, { accountCode: cashAcc(m), credit: amt }] });
-    const e = ledger(p, 'payment', -amt, { ref, note: note || (isCustomer ? 'تحصيل' : 'سداد'), by, at, journalNo: j.no });
+    const e = ledger(p, 'payment', -amt, { ref, note: note || (isCustomer ? 'تحصيل' : 'سداد'), by, at, journalNo: j?.no });
     e.method = m;
     recordAudit(data, { action: isCustomer ? 'party.receipt' : 'party.payment', entity: 'party', entityId: p.id, actor: by, after: { amount: amt, method: m, balance: p.balance } });
     return { party: p, entry: e, journal: j };
@@ -205,7 +205,7 @@ export function createBooks(ctx) {
     if (p.type === 'customer') lines = d > 0 ? [{ accountCode: CODES.AR, debit: a }, { accountCode: CODES.OTHER_INC, credit: a }] : [{ accountCode: '5190', debit: a }, { accountCode: CODES.AR, credit: a }];
     else lines = d > 0 ? [{ accountCode: '5190', debit: a }, { accountCode: CODES.AP, credit: a }] : [{ accountCode: CODES.AP, debit: a }, { accountCode: CODES.OTHER_INC, credit: a }];
     const j = post({ type: 'party.adjust', memo: 'تسوية رصيد ' + p.name + ' — ' + note, partyId: p.id, by, at, lines });
-    const e = ledger(p, 'adjust', d, { note, by, at: at || '', journalNo: j.no });
+    const e = ledger(p, 'adjust', d, { note, by, at: at || '', journalNo: j?.no });
     recordAudit(data, { action: 'party.adjust', entity: 'party', entityId: p.id, actor: by, after: { delta: d, note } });
     return { party: p, entry: e };
   }
@@ -484,7 +484,7 @@ export function createBooks(ctx) {
     const method = b.method === 'bank' ? 'bank' : 'cash';
     const ex = { id: crypto.randomUUID(), no: nextSeq('expense'), category: a.code, categoryName: a.name, amount, method, payee: clean(b.payee, 80), note: clean(b.note, 200), at: b.at ? new Date(b.at).toISOString() : new Date().toISOString(), by, voided: false };
     const j = post({ ref: 'exp:' + ex.id, type: 'expense', memo: `مصروف: ${a.name}${ex.payee ? ' — ' + ex.payee : ''}`, docNo: ex.no, by, at: ex.at, lines: [{ accountCode: a.code, debit: amount }, { accountCode: cashAcc(method), credit: amount }] });
-    ex.journalNo = j.no;
+    ex.journalNo = j?.no;
     data.expenses.unshift(ex);
     recordAudit(data, { action: 'expense.create', entity: 'expense', entityId: ex.id, actor: by, after: { amount, category: a.code } });
     return ex;

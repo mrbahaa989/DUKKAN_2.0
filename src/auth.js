@@ -78,6 +78,11 @@ export function createServerSession(sessions, uid = 'owner', { ttlDays = SESSION
   return `${id}.${secret}`;
 }
 
+/**
+ * @param {any[]} sessions
+ * @param {string | undefined | null} token
+ * @param {{ now?: number, isValid?: ((uid: string, rec: any) => boolean) | null }} [opts]
+ */
 export function verifyServerSession(sessions, token, { now = Date.now(), isValid = null } = {}) {
   if (!Array.isArray(sessions) || !token || typeof token !== 'string') return null;
   const dot = token.indexOf('.');

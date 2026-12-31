@@ -309,15 +309,47 @@ test('Customer self-delete anonymizes PII while preserving order totals, and war
 test('Pricing matches across src/saas-plans.js, landing.js, and landing-schema.json; Enterprise metrics & scale alerts work', async () => {
   // Pricing drift guard
   const landingJs = fs.readFileSync(path.resolve('public/landing.js'), 'utf8');
+  const pagesSaasJs = fs.readFileSync(path.resolve('public/pages-saas.js'), 'utf8');
+  const handoverJs = fs.readFileSync(path.resolve('public/handover-kit.js'), 'utf8');
+  const handoverHtml = fs.readFileSync(path.resolve('public/handover-kit.html'), 'utf8');
+  const ownerJs = fs.readFileSync(path.resolve('public/pages-owner.js'), 'utf8');
+  const saasAdminJs = fs.readFileSync(path.resolve('public/saas-admin.js'), 'utf8');
+  const readmeMd = fs.readFileSync(path.resolve('README.md'), 'utf8');
   for (const id of ['starter', 'scale', 'enterprise']) {
     const p = SAAS_PLANS[id];
     assert.ok(landingJs.includes(`${id}: { monthly: ${p.monthlyPrice}, yearly: ${p.yearlyPrice} }`), `landing.js out of sync for ${id}`);
+    assert.ok(pagesSaasJs.includes(`monthly: ${p.monthlyPrice}, yearly: ${p.yearlyPrice}`), `pages-saas.js out of sync for ${id}`);
+  }
+  const fmt = (n) => n.toLocaleString('en-US');
+  const st = SAAS_PLANS.starter;
+  const sc = SAAS_PLANS.scale;
+  const en = SAAS_PLANS.enterprise;
+  assert.ok(handoverJs.includes(`starter_m: '${fmt(st.monthlyPrice)}'`), 'handover-kit.js starter_m mismatch');
+  assert.ok(handoverJs.includes(`scale_m: '${fmt(sc.monthlyPrice)}'`), 'handover-kit.js scale_m mismatch');
+  assert.ok(handoverJs.includes(`ent_m: '${fmt(en.monthlyPrice)}'`), 'handover-kit.js ent_m mismatch');
+  assert.ok(handoverHtml.includes(`${fmt(st.monthlyPrice)} ج / شهر`), 'handover-kit.html starter mismatch');
+  assert.ok(handoverHtml.includes(`${fmt(sc.monthlyPrice)} ج / شهر`), 'handover-kit.html scale mismatch');
+  assert.ok(handoverHtml.includes(`${fmt(en.monthlyPrice)} ج / شهر`), 'handover-kit.html enterprise mismatch');
+  assert.ok(ownerJs.includes(`${fmt(st.monthlyPrice)} / ${fmt(sc.monthlyPrice)} / ${fmt(en.monthlyPrice)}`), 'pages-owner.js mismatch');
+  assert.ok(saasAdminJs.includes(`(${fmt(st.monthlyPrice)} ج)`), 'saas-admin.js starter mismatch');
+  assert.ok(saasAdminJs.includes(`(${fmt(sc.monthlyPrice)} ج)`), 'saas-admin.js scale mismatch');
+  assert.ok(saasAdminJs.includes(`(${fmt(en.monthlyPrice)} ج)`), 'saas-admin.js enterprise mismatch');
+  assert.ok(readmeMd.includes(`${fmt(st.monthlyPrice)} / ${fmt(sc.monthlyPrice)} / ${fmt(en.monthlyPrice)}`), 'README.md mismatch');
+  const stalePricingFiles = [
+    'public/pages-saas.js', 'public/handover-kit.js', 'public/handover-kit.html',
+    'public/pages-owner.js', 'public/saas-admin.js', 'README.md',
+    'docs/OWNER_MANUAL_AR.md', 'docs/SHOP_VISIT_PLAYBOOK_AR.md',
+    'docs/delivery-plans/README.md', 'docs/delivery-plans/CONTRACT-AND-HANDOVER-AR.md',
+  ];
+  for (const rel of stalePricingFiles) {
+    const txt = fs.readFileSync(path.resolve(rel), 'utf8');
+    assert.ok(!/35,?000|20,?000/.test(txt) || rel === 'docs/ENTERPRISE-SCALING-GUIDE.md', `stale old pricing found in ${rel}`);
   }
   const schema = JSON.parse(fs.readFileSync(path.resolve('public/landing-schema.json'), 'utf8'));
-  assert.equal(schema.offers.lowPrice, String(SAAS_PLANS.starter.monthlyPrice));
-  assert.equal(schema.offers.highPrice, String(SAAS_PLANS.enterprise.monthlyPrice));
-  assert.ok(SAAS_PLANS.starter.monthlyPrice < SAAS_PLANS.scale.monthlyPrice);
-  assert.ok(SAAS_PLANS.scale.monthlyPrice < SAAS_PLANS.enterprise.monthlyPrice);
+  assert.equal(schema.offers.lowPrice, String(st.monthlyPrice));
+  assert.equal(schema.offers.highPrice, String(en.monthlyPrice));
+  assert.ok(st.monthlyPrice < sc.monthlyPrice);
+  assert.ok(sc.monthlyPrice < en.monthlyPrice);
 
   // Scale status thresholds
   assert.equal(evaluateScaleStatus({ counts: { sales: 100, products: 50 }, memoryMb: { heapUsed: 80 }, dbSizeMb: 2 }).level, 'healthy');

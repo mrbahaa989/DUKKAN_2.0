@@ -109,7 +109,7 @@ export function normalizeSalePayments(body, total, { lookupParty = null } = {}) 
     const creditMinor = normalized.filter((x) => x.method === 'credit').reduce((a, x) => a + x.minor, 0);
     let partyId = body.partyId || null;
     if (creditMinor > 0) {
-      const party = typeof lookupParty === 'function' ? lookupParty(partyId) : null;
+      const party = typeof lookupParty === 'function' ? /** @type {any} */ (lookupParty)(partyId) : null;
       if (!party || party.type !== 'customer') {
         return { error: 'اختر عميلًا مسجلًا للجزء الآجل من الدفع المختلط', code: 'party' };
       }

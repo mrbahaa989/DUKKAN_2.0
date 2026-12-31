@@ -773,7 +773,7 @@ export function createCommandCenter({
       };
       data.transfers.push(tr);
       recordAudit(data, { action: 'branch.transfer', entity: 'transfer', entityId: tr.id, actor: req.actor || 'owner', after: tr });
-      if (typeof onTransfer === 'function') onTransfer(tr);
+      if (typeof onTransfer === 'function') /** @type {any} */ (onTransfer)(tr);
       invalidateCache();
       save();
       return send(res, 201, { ok: true, transfer: tr });
