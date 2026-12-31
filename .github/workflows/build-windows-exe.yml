@@ -1,0 +1,88 @@
+name: Build Windows EXE Installer
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Verify app dependencies, desktop syntax, and standalone build
+        run: |
+          npm ci --no-audit --no-fund
+          node --check desktop/main.cjs
+          node --check desktop/preload.cjs
+          npm run build
+
+      - name: Install desktop packaging dependencies
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+
+      - name: Generate Windows ICO icon and download SHA-256 verified Node 22 sidecar
+        working-directory: desktop
+        run: |
+          npm run make-ico
+          npm run fetch-node
+
+      - name: Smoke-test bundled Node 22 sidecar without node_modules
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "dukkan-sidecar-smoke"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path "$stage\data" -Force | Out-Null
+          Copy-Item server.js, package.json, firebase-applet-config.json $stage -Force
+          Copy-Item src, public "$stage\" -Recurse -Force
+          $nodeBin = Resolve-Path "desktop/resources/node/node.exe"
+          $env:HOST = "127.0.0.1"
+          $env:PORT = "3199"
+          $env:DATA_DIR = "$stage\data"
+          $env:SAAS_MODE = "false"
+          $proc = Start-Process -FilePath $nodeBin -ArgumentList "server.js" -WorkingDirectory $stage -PassThru -WindowStyle Hidden
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              try {
+                $r = Invoke-RestMethod -Uri "http://127.0.0.1:3199/health" -TimeoutSec 2
+                if ($r.ok -eq $true) { $ok = $true; break }
+              } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $ok) { throw "Bundled Node 22 sidecar failed /health check without node_modules!" }
+            Write-Host "Sidecar smoke test passed!"
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+            Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Build one-click NSIS Windows installer (.exe)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DukkanERP-Windows-Installer
+          path: desktop/dist/DukkanERP-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 30

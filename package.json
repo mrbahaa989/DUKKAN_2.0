@@ -1,0 +1,33 @@
+{
+  "name": "dukkan-erp",
+  "private": true,
+  "license": "UNLICENSED",
+  "version": "1.9.0",
+  "type": "module",
+  "scripts": {
+    "dev": "PORT=3000 ALLOW_IFRAME=1 COOKIE_SAMESITE=none TRUST_PROXY=true node server.js",
+    "build": "tsc -p tsconfig.json",
+    "start": "node server.js",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.js.json --noEmit",
+    "lint": "tsc --noEmit && tsc -p tsconfig.js.json --noEmit && eslint .",
+    "lint:js": "eslint .",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "check:integrations": "node scripts/check-integrations.mjs",
+    "preflight:production": "node scripts/production-preflight.mjs",
+    "init:env": "node scripts/init-production-env.mjs",
+    "audit:golive": "node scripts/go-live-audit.mjs",
+    "audit:customer": "node scripts/customer-handoff.mjs",
+    "audit:full": "node scripts/full-approval.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.14.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2"
+  }
+}
