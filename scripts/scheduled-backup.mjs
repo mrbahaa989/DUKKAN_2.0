@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createStore } from '../src/store.js';
+import { encryptSnapshotPayload, sendMonitoringAlert } from '../src/backups-helper.js';
 
 function sha256File(filePath) {
   const hash = crypto.createHash('sha256');
@@ -22,7 +23,7 @@ function listBackupPrefixes(dir) {
   const names = fs.readdirSync(dir);
   const prefixes = new Set();
   for (const name of names) {
-    const m = name.match(/^(dukkan-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(?:-[a-f0-9]{4})?)\.(json|db|sha256)$/);
+    const m = name.match(/^(dukkan-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(?:-[a-f0-9]{4})?)\.(json(?:\.enc)?|db|sha256)$/);
     if (m) prefixes.add(m[1]);
   }
   return [...prefixes].sort();
@@ -34,7 +35,7 @@ function pruneOldBackups(dir, keepCount) {
   const removed = [];
   while (prefixes.length > keep) {
     const oldest = prefixes.shift();
-    for (const ext of ['.json', '.db', '.sha256']) {
+    for (const ext of ['.json', '.json.enc', '.db', '.sha256']) {
       const target = path.resolve(dir, `${oldest}${ext}`);
       if (target.startsWith(path.resolve(dir) + path.sep) && fs.existsSync(target)) {
         fs.rmSync(target, { force: true });
@@ -51,11 +52,13 @@ export function runScheduledBackup({
   offsiteDir = process.env.OFFSITE_DIR || '',
   retentionCount = Number(process.env.RETENTION_COUNT || 14),
   storageBackend = process.env.DUKKAN_STORAGE,
+  encryptionKey = process.env.BACKUP_ENCRYPTION_KEY || '',
 } = {}) {
   const absData = path.resolve(dataDir);
   const absBackup = path.resolve(backupDir);
   const absOffsite = offsiteDir ? path.resolve(offsiteDir) : '';
   const keep = Math.max(1, Math.floor(Number(retentionCount) || 14));
+  const cleanKey = String(encryptionKey || '').trim();
 
   fs.mkdirSync(absBackup, { recursive: true });
   const store = createStore(absData, { backend: storageBackend });
@@ -72,13 +75,15 @@ export function runScheduledBackup({
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const suffix = crypto.randomBytes(2).toString('hex');
     const prefix = `dukkan-${stamp}-${suffix}`;
-    const jsonPath = path.join(absBackup, `${prefix}.json`);
+    const serialized = JSON.stringify(data);
+    const encrypted = Boolean(cleanKey);
+    const jsonPath = path.join(absBackup, `${prefix}.${encrypted ? 'json.enc' : 'json'}`);
     const dbPath = path.join(absBackup, `${prefix}.db`);
     const manifestPath = path.join(absBackup, `${prefix}.sha256`);
 
-    fs.writeFileSync(jsonPath, JSON.stringify(data));
+    fs.writeFileSync(jsonPath, encrypted ? encryptSnapshotPayload(serialized, cleanKey) : serialized, 'utf8');
     const files = [jsonPath];
-    if (store.kind === 'sqlite') {
+    if (store.kind === 'sqlite' && !encrypted) {
       store.snapshotTo(dbPath);
       files.push(dbPath);
     }
@@ -107,6 +112,7 @@ export function runScheduledBackup({
     return {
       ok: true,
       storage: store.kind,
+      encrypted,
       prefix,
       integrity: integrity.detail,
       productsCount: Array.isArray(data.products) ? data.products.length : 0,
@@ -140,6 +146,7 @@ if (isCli) {
       if (match) cliConfig[match[1]] = match[2].trim();
     }
   }
+  const alertUrl = cliConfig.MONITOR_ALERT_WEBHOOK_URL || process.env.MONITOR_ALERT_WEBHOOK_URL || '';
   try {
     const configDataDir = cliConfig.DATA_DIR || process.env.DATA_DIR || 'data';
     const defaultBackupDir = cliConfig.DATA_DIR
@@ -151,17 +158,25 @@ if (isCli) {
       offsiteDir: cliConfig.OFFSITE_DIR || cliConfig.BACKUP_MIRROR_DIR || process.env.OFFSITE_DIR || '',
       retentionCount: Number(cliConfig.RETENTION_COUNT || process.env.RETENTION_COUNT || 14),
       storageBackend: cliConfig.DUKKAN_STORAGE || process.env.DUKKAN_STORAGE,
+      encryptionKey: cliConfig.BACKUP_ENCRYPTION_KEY || process.env.BACKUP_ENCRYPTION_KEY || '',
     });
     if (wantJson) {
       console.log(JSON.stringify(result, null, 2));
     } else {
-      console.log(`[OK] Backup ${result.prefix} (${result.storage}): ${result.productsCount} products, ${result.salesCount} sales`);
+      console.log(`[OK] Backup ${result.prefix} (${result.storage}${result.encrypted ? ', encrypted' : ''}): ${result.productsCount} products, ${result.salesCount} sales`);
       console.log(`     Saved in: ${result.backupDir}`);
       if (result.offsiteDir) console.log(`     Copied to offsite: ${result.offsiteDir} (${result.offsiteCopied} files)`);
       if (result.prunedLocal.length) console.log(`     Pruned local: ${result.prunedLocal.length} old backup(s)`);
     }
   } catch (err) {
     console.error(`[FAIL] ${err.message}`);
+    if (alertUrl) {
+      await sendMonitoringAlert({
+        url: alertUrl,
+        event: 'backup.failed',
+        payload: { message: err.message },
+      });
+    }
     process.exit(1);
   }
 }

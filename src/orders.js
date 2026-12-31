@@ -5,7 +5,7 @@ import { normalizeWhatsAppRecipient } from './whatsapp.js';
 import { round2 as r2 } from './money.js';
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-const latin = (s) => String(s || '').replace(/[٠-٩]/g, (d) => AR_DIGITS.indexOf(d));
+const latin = (s) => String(s || '').replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
 const norm = (s) => latin(s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 const STOP = new Set('عايز عاوز عايزه عاوزه محتاج محتاجه هات هاتلي ابغي اطلب اطلبلي لو سمحت سمحتي من فضلك كيلو كيلوا علبه علب كيس اكياس زجاجه قطعه قطع كرتونه حبه حبات عبوه باكو لتر جرام عندكم في انا يا ياريت والله معلم باشا ممكن طلب اوردر و مع ده دي دول بتاع بتاعه اللي ال'.split(' '));
 const WORD_QTY = { واحد: 1, واحده: 1, اتنين: 2, اثنين: 2, تنين: 2, تلاته: 3, ثلاثه: 3, تلات: 3, اربعه: 4, اربع: 4, خمسه: 5, خمس: 5, سته: 6, ست: 6, سبعه: 7, سبع: 7, تمانيه: 8, ثمانيه: 8, تسعه: 9, تسع: 9, عشره: 10, عشر: 10, دستت: 24, نص: 0.5, ربع: 0.25 };
@@ -204,7 +204,7 @@ export function createOrders(ctx) {
       if ((m = p.match(/^\/api\/orders\/([\w-]+)\/status$/)) && method === 'POST') {
         const o = data.orders.find((x) => x.id === m[1]); if (!o) throw fail(404, 'الأوردر مش موجود');
         const b = await readJson(req);
-        return send(res, 200, await setStatus(o, b, by, req.perms));
+        return send(res, 200, await setStatus(o, b, by));
       }
     } catch (e) { if (e.status) return send(res, e.status, { error: e.message }); throw e; }
     return send(res, 404, { error: 'Not found' });

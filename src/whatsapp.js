@@ -61,26 +61,3 @@ export function isWhatsAppOptOut(text) {
   return OPT_OUT_RE.test(String(text || ''));
 }
 
-export function buildWhatsAppTemplatePayload(to, templateName, langCode = 'ar', bodyParams = []) {
-  const name = String(templateName || '').trim();
-  const lang = String(langCode || 'ar').trim() === 'en' ? 'en_US' : 'ar';
-  const params = Array.isArray(bodyParams)
-    ? bodyParams.slice(0, 10).map((v) => ({ type: 'text', text: String(v ?? '').slice(0, 160) }))
-    : [];
-  return {
-    messaging_product: 'whatsapp',
-    recipient_type: 'individual',
-    to,
-    type: 'template',
-    template: {
-      name,
-      language: { code: lang },
-      ...(params.length ? { components: [{ type: 'body', parameters: params }] } : {}),
-    },
-  };
-}
-
-const OPT_OUT_RE = /^\s*(stop|unsubscribe|cancel|optout|opt-out|الغاء|إلغاء|ايقاف|إيقاف|توقف|لا ترسل)\s*[.!؟?]*\s*$/i;
-export function isWhatsAppOptOut(text) {
-  return OPT_OUT_RE.test(String(text || ''));
-}

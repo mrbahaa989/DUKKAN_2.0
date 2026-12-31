@@ -23,7 +23,7 @@ function logPartyAudit(data, actor, action, entity, entityId, after) {
 function createParty(data, payload, actor = "parties") {
   ensurePartiesData(data);
   if (!payload || !payload.name) {
-    const err = new Error("Party name is required");
+    const err = /** @type {any} */ (new Error("Party name is required"));
     err.statusCode = 400;
     throw err;
   }
@@ -95,13 +95,13 @@ function recordPartyPayment(data, { partyId, amount, direction = "in", method = 
   ensurePartiesData(data);
   const amt = round2(num(amount, 0));
   if (!partyId || amt <= 0) {
-    const err = new Error("partyId and positive amount are required");
+    const err = /** @type {any} */ (new Error("partyId and positive amount are required"));
     err.statusCode = 400;
     throw err;
   }
   const party = data.parties.find((p) => p.id === partyId);
   if (!party) {
-    const err = new Error("Party not found");
+    const err = /** @type {any} */ (new Error("Party not found"));
     err.statusCode = 404;
     throw err;
   }
@@ -192,7 +192,7 @@ function getPartyStatement(data, partyId) {
   ensurePartiesData(data);
   const party = data.parties.find((p) => p.id === partyId);
   if (!party) {
-    const err = new Error("Party not found");
+    const err = /** @type {any} */ (new Error("Party not found"));
     err.statusCode = 404;
     throw err;
   }

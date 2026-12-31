@@ -61,6 +61,9 @@ export function computeDueReminder(tenant, now = Date.now()) {
   return null;
 }
 
+/**
+ * @param {{ registry?: any, env?: NodeJS.ProcessEnv, fetchImpl?: typeof globalThis.fetch, now?: number }} [opts]
+ */
 export async function dispatchDueReminders({
   registry,
   env = process.env,

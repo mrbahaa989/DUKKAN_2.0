@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isSafePublicUrl } from './net-safety.js';
-import { isSafePublicUrl } from './net-safety.js';
 
 export const BACKUP_RETENTION_DAYS = 14;
 export const BACKUP_MIN_KEEP = 3;
@@ -296,91 +295,3 @@ export async function sendMonitoringAlert({ url, event, payload = {}, fetchImpl 
   }
 }
 
-export function encryptSnapshotPayload(rawJson, secret) {
-  const keyMat = String(secret || '').trim();
-  if (!keyMat || keyMat.length < 16) throw new Error('Backup encryption secret must be at least 16 characters.');
-  const salt = crypto.randomBytes(16);
-  const iv = crypto.randomBytes(12);
-  const key = crypto.scryptSync(keyMat, salt, 32);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const input = Buffer.isBuffer(rawJson) ? rawJson : Buffer.from(String(rawJson), 'utf8');
-  const ct = Buffer.concat([cipher.update(input), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return JSON.stringify({
-    v: 1,
-    alg: 'aes-256-gcm',
-    salt: salt.toString('base64'),
-    iv: iv.toString('base64'),
-    tag: tag.toString('base64'),
-    data: ct.toString('base64'),
-  });
-}
-
-export function decryptSnapshotPayload(envelopeStr, secret) {
-  const keyMat = String(secret || '').trim();
-  const env = typeof envelopeStr === 'string' ? JSON.parse(envelopeStr) : envelopeStr;
-  if (!env || env.v !== 1 || env.alg !== 'aes-256-gcm') throw new Error('Unsupported encrypted backup format.');
-  const salt = Buffer.from(String(env.salt || ''), 'base64');
-  const iv = Buffer.from(String(env.iv || ''), 'base64');
-  const tag = Buffer.from(String(env.tag || ''), 'base64');
-  const ct = Buffer.from(String(env.data || ''), 'base64');
-  const key = crypto.scryptSync(keyMat, salt, 32);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
-}
-
-export function computeBackupHealth(backupDir, { maxAgeHours = 36, nowMs = Date.now() } = {}) {
-  const list = listSnapshots(backupDir);
-  if (!list.length) {
-    return {
-      ok: false,
-      status: 'missing',
-      count: 0,
-      latestFile: null,
-      latestAt: null,
-      ageHours: null,
-      maxAgeHours,
-      totalBytes: 0,
-      offsiteConfigured: Boolean(String(process.env.BACKUP_RCLONE_REMOTE || '').trim()),
-    };
-  }
-  const latest = list[0];
-  const latestMs = Date.parse(latest.at || '') || nowMs;
-  const ageHours = Number(((nowMs - latestMs) / 3_600_000).toFixed(2));
-  const totalBytes = list.reduce((sum, x) => sum + (Number(x.size) || 0), 0);
-  const ok = ageHours <= maxAgeHours;
-  return {
-    ok,
-    status: ok ? 'healthy' : 'stale',
-    count: list.length,
-    latestFile: latest.file,
-    latestAt: latest.at,
-    ageHours,
-    maxAgeHours,
-    totalBytes,
-    offsiteConfigured: Boolean(String(process.env.BACKUP_RCLONE_REMOTE || '').trim()),
-  };
-}
-
-/**
- * Sends a JSON monitoring alert to an external webhook URL after SSRF validation.
- * @param {{ url?: string, event?: string, payload?: any, fetchImpl?: typeof globalThis.fetch, allowLocal?: boolean }} [opts]
- */
-export async function sendMonitoringAlert({ url, event, payload = {}, fetchImpl = globalThis.fetch, allowLocal = false } = {}) {
-  const target = String(url || '').trim();
-  if (!target || !isSafePublicUrl(target, { allowLocal })) {
-    return { ok: false, skipped: true, reason: 'invalid_or_unsafe_url' };
-  }
-  try {
-    const res = await fetchImpl(target, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ event: String(event || 'alert'), at: new Date().toISOString(), ...payload }),
-      signal: AbortSignal.timeout(8_000),
-    });
-    return { ok: res.ok, status: res.status };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}

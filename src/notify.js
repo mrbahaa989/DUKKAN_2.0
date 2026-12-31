@@ -26,7 +26,7 @@ export function createNotify(ctx) {
     return { ...c, token: '', claudeKey: '', hasToken: Boolean(c.token || env.WHATSAPP_ACCESS_TOKEN), hasClaudeKey: Boolean(c.claudeKey || env.ANTHROPIC_API_KEY), apiReady: apiReady() };
   }
   // Egyptian local numbers (010...) become international (2010...) because the Cloud API only accepts the latter.
-  const intl = (raw) => { let d = String(raw || '').replace(/[٠-٩]/g, (x) => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '20' + d.slice(1); return normalizeWhatsAppRecipient(d); };
+  const intl = (raw) => { let d = String(raw || '').replace(/[٠-٩]/g, (x) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(x))).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '20' + d.slice(1); return normalizeWhatsAppRecipient(d); };
   const recipients = () => { const c = cfg(); return [...new Set([c.ownerPhone, c.managerPhone].map(intl).filter(Boolean))]; };
   const apiReady = () => { const c = cfg(); return c.mode === 'api' && Boolean((c.token || env.WHATSAPP_ACCESS_TOKEN) && (c.phoneId || env.WHATSAPP_PHONE_NUMBER_ID) && recipients().length); };
   function updateSettings(b) {
@@ -44,10 +44,17 @@ export function createNotify(ctx) {
     if (!['link', 'api'].includes(c.mode)) c.mode = 'link';
   }
 
+  const isOptedOut = (num) => {
+    const clean = normalizeWhatsAppRecipient(num);
+    if (!clean || !Array.isArray(data.whatsappOptOuts)) return false;
+    return data.whatsappOptOuts.some((x) => normalizeWhatsAppRecipient(x) === clean);
+  };
+
   async function sendApi(text) {
     const c = cfg(); const token = c.token || env.WHATSAPP_ACCESS_TOKEN, phoneId = c.phoneId || env.WHATSAPP_PHONE_NUMBER_ID;
     const ok = [], bad = [];
     for (const to of recipients()) {
+      if (isOptedOut(to)) { bad.push('whatsapp_opted_out'); continue; }
       const payload = c.templateName
         ? { messaging_product: 'whatsapp', to, type: 'template', template: { name: c.templateName, language: { code: c.templateLang || 'ar' }, components: [{ type: 'body', parameters: [{ type: 'text', text: text.replace(/[\r\n\t]+/g, ' | ').replace(/ {5,}/g, '    ').slice(0, 1000) }] }] } }
         : buildWhatsAppTextPayload(to, text.slice(0, 4000));
@@ -63,6 +70,7 @@ export function createNotify(ctx) {
 
   /** Free-text message to a customer. Sends through the Cloud API when credentials exist, else returns a wa.me link. */
   async function sendText(to, text) {
+    if (isOptedOut(to)) return { sent: false, optedOut: true, error: 'whatsapp_opted_out' };
     const c = cfg(); const token = c.token || env.WHATSAPP_ACCESS_TOKEN, phoneId = c.phoneId || env.WHATSAPP_PHONE_NUMBER_ID;
     const link = `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
     if (!token || !phoneId) return { sent: false, link };

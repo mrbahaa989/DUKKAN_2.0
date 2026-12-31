@@ -5,7 +5,7 @@ import path from 'node:path';
 import { send, sendFile, readJson, clientIp, cookie, trustProxyMode, isDirectLocalRequest } from './http.js';
 import { hashPasswordAsync, verifyPasswordAsync, parseCookies, BackoffLimiter } from './auth.js';
 import { publicPlansList } from './saas-plans.js';
-import { getPaymobConfig, verifyPaymobHmac, isPaymobEventFresh } from './saas-paymob.js';
+import { getPaymobConfig, verifyPaymobHmac, isPaymobEventFresh, validatePaymobAmountCurrency } from './saas-paymob.js';
 import { dispatchDueReminders } from './saas-reminders.js';
 import { isSafePublicUrl } from './net-safety.js';
 import { createHqHandlers } from './hq-routes.js';
@@ -176,10 +176,6 @@ export function createSaasRouter({ manager, pubDir, env = process.env }) {
         send(res, 400, { error: 'Stale webhook event' });
         return true;
       }
-      if (!isPaymobEventFresh(txn)) {
-        send(res, 400, { error: 'Stale webhook event' });
-        return true;
-      }
       const merchantOrderId = String(
         txn?.order?.merchant_order_id
         || txn?.special_reference
@@ -192,6 +188,14 @@ export function createSaasRouter({ manager, pubDir, env = process.env }) {
         return true;
       }
       const isSuccess = Boolean(txn.success) && !txn.pending && !txn.error_occured;
+      const existingPayment = registry.getPayment(merchantOrderId);
+      if (isSuccess && existingPayment && existingPayment.status !== 'paid') {
+        const amtCheck = validatePaymobAmountCurrency(txn, existingPayment.amountCents, existingPayment.currency || 'EGP');
+        if (!amtCheck.ok) {
+          send(res, 400, { error: amtCheck.reason === 'currency_mismatch' ? 'Currency mismatch' : 'Amount mismatch', code: amtCheck.reason });
+          return true;
+        }
+      }
       const rawStatus = txn.pending ? 'pending' : (isSuccess ? 'paid' : 'failed');
       const out = registry.markPaymentResult(merchantOrderId, {
         success: isSuccess,

@@ -15,7 +15,7 @@ function adjustWarehouseStock(data, product, warehouseId, deltaQty) {
   product.stocks = hasMap ? product.stocks : { [whId]: num(product.stock, 0) };
   const next = num(product.stocks[whId], 0) + deltaQty;
   if (!data.settings.allowNegative && next < 0) {
-    const e = new Error("Insufficient stock");
+    const e = /** @type {any} */ (new Error("Insufficient stock"));
     e.statusCode = 400;
     throw e;
   }
@@ -28,14 +28,14 @@ function applyPartyBalance(data, partyId, delta, force = false) {
   if (!partyId) return null;
   const p = data.parties.find((x) => x.id === partyId);
   if (!p) {
-    const e = new Error("Party not found");
+    const e = /** @type {any} */ (new Error("Party not found"));
     e.statusCode = 404;
     throw e;
   }
   const next = num(p.balance, 0) + delta;
   const lim = num(p.creditLimit, 0);
   if (!force && lim > 0 && next > lim) {
-    const e = new Error("Credit limit exceeded");
+    const e = /** @type {any} */ (new Error("Credit limit exceeded"));
     e.statusCode = 400;
     throw e;
   }
@@ -77,20 +77,20 @@ function json(res, code, obj) {
 
 function normLines(lines, data) {
   if (!Array.isArray(lines) || !lines.length) {
-    const e = new Error("Items required");
+    const e = /** @type {any} */ (new Error("Items required"));
     e.statusCode = 400;
     throw e;
   }
   return lines.map((l) => {
     const prod = data.products.find((p) => p.id === l.productId || p.sku === l.sku);
     if (!prod) {
-      const e = new Error("Product not found");
+      const e = /** @type {any} */ (new Error("Product not found"));
       e.statusCode = 404;
       throw e;
     }
     const qty = num(l.qty, 0);
     if (qty <= 0) {
-      const e = new Error("Invalid qty");
+      const e = /** @type {any} */ (new Error("Invalid qty"));
       e.statusCode = 400;
       throw e;
     }
@@ -243,7 +243,7 @@ function mountSalesPurchasesRoutes(_app, ctx) {
         const due = round2(Math.max(0, subtotal - paidApplied));
         const partyId = b.customerId || b.partyId || null;
         if (due > 0 && !partyId) {
-          const e = new Error("Customer required for credit sale");
+          const e = /** @type {any} */ (new Error("Customer required for credit sale"));
           e.statusCode = 400;
           throw e;
         }
@@ -259,7 +259,7 @@ function mountSalesPurchasesRoutes(_app, ctx) {
             const hasMap = prod.stocks && typeof prod.stocks === "object" && Object.keys(prod.stocks).length > 0;
             const avail = hasMap ? num(prod.stocks[whId], 0) : num(prod.stock, 0);
             if (avail - qty < 0) {
-              const e = new Error("Insufficient stock");
+              const e = /** @type {any} */ (new Error("Insufficient stock"));
               e.statusCode = 400;
               throw e;
             }
@@ -269,13 +269,13 @@ function mountSalesPurchasesRoutes(_app, ctx) {
         if (partyId && due > 0) {
           party = data.parties.find((x) => x.id === partyId);
           if (!party) {
-            const e = new Error("Party not found");
+            const e = /** @type {any} */ (new Error("Party not found"));
             e.statusCode = 404;
             throw e;
           }
           const lim = num(party.creditLimit, 0);
           if (!b.force && lim > 0 && num(party.balance, 0) + due > lim) {
-            const e = new Error("Credit limit exceeded");
+            const e = /** @type {any} */ (new Error("Credit limit exceeded"));
             e.statusCode = 400;
             throw e;
           }

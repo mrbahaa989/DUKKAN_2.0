@@ -57,6 +57,7 @@ export function createAdminHandlers(ctx) {
       const messages = [...data.whatsappMessages].sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
       return send(res, 200, {
         messages,
+        optOutCount: Array.isArray(data.whatsappOptOuts) ? data.whatsappOptOuts.length : 0,
         configured: Boolean(env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.META_APP_SECRET && env.WHATSAPP_VERIFY_TOKEN),
       });
     }
@@ -70,6 +71,10 @@ export function createAdminHandlers(ctx) {
       const text = String(body.text || '').trim();
       if (!to) return send(res, 400, { error: 'رقم العميل غير صحيح. استخدم الصيغة الدولية بدون +.' });
       if (!text || text.length > 4096) return send(res, 400, { error: 'الرسالة مطلوبة وبحد أقصى 4096 حرفًا.' });
+      const optedOut = Array.isArray(data.whatsappOptOuts) && data.whatsappOptOuts.some((x) => normalizeWhatsAppRecipient(x) === to);
+      if (optedOut) {
+        return send(res, 403, { error: 'هذا الرقم ألغى الاشتراك في رسائل واتساب ولا يمكن مراسلته.', code: 'whatsapp_opted_out' });
+      }
       const endpoint = `https://graph.facebook.com/${encodeURIComponent(env.WHATSAPP_GRAPH_API_VERSION)}/${encodeURIComponent(env.WHATSAPP_PHONE_NUMBER_ID)}/messages`;
       const response = await fetch(endpoint, {
         method: 'POST',

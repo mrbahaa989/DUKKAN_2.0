@@ -460,6 +460,7 @@ export function createLaunchHandlers({ data, dataDir, env, clean, send, readJson
         const expired = Boolean(localParsed.expires && Date.parse(localParsed.expires) < Date.now());
         return send(res, 200, { valid: !revoked && !expired, source: 'local-issuer', revoked, expired, payload: localParsed });
       }
+      /** @type {any} */
       const vendorParsed = readVendorKey(key);
       if (vendorParsed) {
         const expired = Boolean(vendorParsed.expires && Date.parse(vendorParsed.expires) < Date.now());

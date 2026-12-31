@@ -37,6 +37,9 @@ function isPotentialSaasRequest(req, env) {
   return false;
 }
 
+/**
+ * @param {{ dataDir?: string, env?: NodeJS.ProcessEnv, setupToken?: string }} [opts]
+ */
 export function createSaasServer({ dataDir, env = process.env, setupToken = env.SETUP_TOKEN || '' } = {}) {
   const rootApp = env.SAAS_MODE === 'true' ? null : createApp({ dataDir, env, setupToken });
   let manager = null;
@@ -63,7 +66,7 @@ export function createSaasServer({ dataDir, env = process.env, setupToken = env.
   const server = http.createServer((req, res) => {
     res.setHeader('permissions-policy', 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=()');
     res.setHeader('cross-origin-opener-policy', 'same-origin-allow-popups');
-    if (req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted) {
+    if (req.headers['x-forwarded-proto'] === 'https' || /** @type {any} */ (req.socket).encrypted) {
       res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
     }
 
@@ -106,8 +109,9 @@ export function createSaasServer({ dataDir, env = process.env, setupToken = env.
     get saasManager() { return manager; },
     get store() { return rootApp ? rootApp.store : { kind: 'saas-multi-tenant' }; },
     async start(port, host = process.env.HOST || '0.0.0.0') {
-      await new Promise((r) => server.listen(port, host, r));
-      return server.address().port;
+      await new Promise((r) => server.listen(Number(port), host, () => r(undefined)));
+      const addr = server.address();
+      return typeof addr === 'object' && addr ? addr.port : Number(port);
     },
     async stop() {
       const closed = new Promise((r) => server.close(r));

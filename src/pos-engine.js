@@ -19,6 +19,10 @@ export function createPosEngine({ data, clean, normDigits, save, product, move, 
     return { subtotal: t.subtotal, discount: t.discount, tax: t.tax, total: t.total };
   }
 
+  /**
+   * @param {any} targetData
+   * @param {{ productId?: string, qty?: number, warehouseId?: string|null }} [opts]
+   */
   function consumeBatchFEFO(targetData, { productId, qty, warehouseId = null } = {}) {
     const consumed = [];
     let remaining = Number(qty || 0);
@@ -186,6 +190,7 @@ export function createPosEngine({ data, clean, normDigits, save, product, move, 
         if ('stock' in sb.rec) sb.rec.stock = sb.stock;
       }
     };
+    /** @type {any} */
     const sale = {
       id: crypto.randomUUID(),
       no: s.nextSale++,

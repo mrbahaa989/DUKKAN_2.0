@@ -361,7 +361,11 @@
             <h2 style="margin:0">جاهزية تشغيل المحل: <span class="num" style="color:var(--accent)">${ob.percent}%</span></h2>
             <p class="muted small" style="margin:2px 0 0">اكتمل ${ob.doneCount} من ${ob.totalCount} خطوات أساسية · حالة الترخيص الحالي: ${licBadge} ${supportBadge}</p>
           </div>
-          <a class="btn sm" href="#products">استيراد منتجات CSV</a>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <button class="btn sm primary" type="button" id="openWizBtn">معالج الإعداد السريع</button>
+            <button class="btn sm soft" type="button" id="openLblBtn">استوديو الملصقات</button>
+            <a class="btn sm" href="#products">استيراد منتجات CSV</a>
+          </div>
         </div>
         <div style="height:10px;border-radius:999px;background:var(--line);overflow:hidden">
           <div style="height:100%;width:${ob.percent}%;background:var(--accent);transition:width .3s ease"></div>
@@ -434,6 +438,11 @@
         </tbody></table></div>` : '<p class="muted small" style="margin:0">لم تُصدر أي تراخيص بعد. استخدم النموذج أعلاه لإصدار أول ترخيص موقّع.</p>'}
       </section>
     </div>`;
+
+    const openWizBtn = $('#openWizBtn', main);
+    if (openWizBtn) openWizBtn.onclick = () => P.openOnboardingWizard && P.openOnboardingWizard(0);
+    const openLblBtn = $('#openLblBtn', main);
+    if (openLblBtn) openLblBtn.onclick = () => P.openLabelStudio && P.openLabelStudio();
 
     // Only the vendor's own install shows license issuing; customers' shops do not have it.
     if (!issuer) {

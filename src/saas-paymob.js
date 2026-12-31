@@ -103,35 +103,6 @@ export function validatePaymobAmountCurrency(transactionObj, expectedAmountCents
   return { ok: true };
 }
 
-/**
- * Guards against replayed webhooks with stale or implausibly future timestamps.
- * Returns true if created_at is absent (some test payloads omit it) or within bounds.
- */
-export function isPaymobEventFresh(transactionObj, { maxAgeSec = 86_400, maxFutureSec = 600, nowMs = Date.now() } = {}) {
-  const raw = transactionObj?.created_at;
-  if (!raw) return true;
-  const ts = Date.parse(String(raw));
-  if (!Number.isFinite(ts)) return false;
-  const deltaSec = (nowMs - ts) / 1000;
-  return deltaSec <= maxAgeSec && deltaSec >= -maxFutureSec;
-}
-
-/**
- * Confirms paid amount_cents and currency match the expected order/subscription.
- */
-export function validatePaymobAmountCurrency(transactionObj, expectedAmountCents, expectedCurrency = 'EGP') {
-  const paidCents = Math.round(Number(transactionObj?.amount_cents ?? NaN));
-  const wantCents = Math.round(Number(expectedAmountCents ?? NaN));
-  if (!Number.isFinite(paidCents) || !Number.isFinite(wantCents) || paidCents !== wantCents) {
-    return { ok: false, reason: 'amount_mismatch' };
-  }
-  const gotCur = String(transactionObj?.currency || expectedCurrency).trim().toUpperCase();
-  const wantCur = String(expectedCurrency || 'EGP').trim().toUpperCase();
-  if (gotCur !== wantCur) {
-    return { ok: false, reason: 'currency_mismatch' };
-  }
-  return { ok: true };
-}
 
 /**
  * Creates a Paymob unified checkout Intention and returns the hosted checkout URL.

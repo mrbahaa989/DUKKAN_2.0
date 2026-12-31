@@ -291,7 +291,7 @@ test('storefront customer accounts, order isolation, reorder warnings, and Paymo
     // Webhook: invalid HMAC rejected (403)
     const tx = {
       amount_cents: 30000,
-      created_at: '2026-12-30T10:00:00Z',
+      created_at: new Date().toISOString(),
       currency: 'EGP',
       error_occured: false,
       has_parent_transaction: false,

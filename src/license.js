@@ -63,7 +63,7 @@ export function ensureLicenseMeta(data, now = Date.now(), env = process.env) {
   return data;
 }
 
-/** @returns {object|null} the payload when the signature is valid */
+/** @returns {Record<string, any>|null} the payload when the signature is valid */
 export function readKey(key) {
   try {
     const [payload, sig] = String(key || '').trim().split('.');

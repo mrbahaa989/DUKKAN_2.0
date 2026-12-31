@@ -132,6 +132,7 @@ export function createEtaHandlers({ data, send, readJson, save, dayOf, recordAud
 
     const dev = deviceKey(sale);
     const prevUuid = fmt === 'ereceipt' ? getPrevUuid(dev) : '';
+    /** @type {any} */
     const docPayload = fmt === 'ereceipt'
       ? buildEtaReceipt(sale, s, map, prevUuid, { party, deviceSerial: dev, referenceOldUUID })
       : buildEtaInvoice(sale, s, map, { party });
@@ -183,6 +184,7 @@ export function createEtaHandlers({ data, send, readJson, save, dayOf, recordAud
     const dev = deviceKey(sale);
     const refUuid = orig?.uuid || '';
     const prevUuid = fmt === 'ereceipt' ? getPrevUuid(dev) : '';
+    /** @type {any} */
     const payload = fmt === 'ereceipt'
       ? buildEtaReceipt(sale, s, map, prevUuid, { party, deviceSerial: dev, receiptType: 'R', referenceUUID: refUuid })
       : buildEtaCreditNote(sale, s, map, refUuid, { party });

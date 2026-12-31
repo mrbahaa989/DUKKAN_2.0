@@ -33,7 +33,7 @@ function ensureAccountingData(data) {
 
 function normalizeJournalLines(rawLines, accounts) {
   if (!Array.isArray(rawLines) || rawLines.length < 2) {
-    const err = new Error("Journal entry requires at least 2 lines");
+    const err = /** @type {any} */ (new Error("Journal entry requires at least 2 lines"));
     err.statusCode = 400;
     throw err;
   }
@@ -42,14 +42,14 @@ function normalizeJournalLines(rawLines, accounts) {
   const lines = rawLines.map((l) => {
     const acc = accounts.find((a) => a.code === String(l.accountCode || l.code || "") || a.id === l.accountId);
     if (!acc) {
-      const err = new Error("Account not found: " + (l.accountCode || l.code || l.accountId || "unknown"));
+      const err = /** @type {any} */ (new Error("Account not found: " + (l.accountCode || l.code || l.accountId || "unknown")));
       err.statusCode = 404;
       throw err;
     }
     const debit = round2(Math.max(0, num(l.debit, 0)));
     const credit = round2(Math.max(0, num(l.credit, 0)));
     if ((debit > 0 && credit > 0) || (debit === 0 && credit === 0)) {
-      const err = new Error("Each line must have either debit or credit");
+      const err = /** @type {any} */ (new Error("Each line must have either debit or credit"));
       err.statusCode = 400;
       throw err;
     }
@@ -66,7 +66,7 @@ function normalizeJournalLines(rawLines, accounts) {
   });
 
   if (Math.abs(sumDebit - sumCredit) > 0.009) {
-    const err = new Error(`Unbalanced journal entry: debit=${sumDebit}, credit=${sumCredit}`);
+    const err = /** @type {any} */ (new Error(`Unbalanced journal entry: debit=${sumDebit}, credit=${sumCredit}`));
     err.statusCode = 400;
     throw err;
   }

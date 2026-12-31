@@ -42,31 +42,31 @@ function createStockTransfer(data, { productId, fromWarehouseId, toWarehouseId, 
   ensureInventoryData(data);
   const transferQty = r3(num(qty, 0));
   if (!productId || !fromWarehouseId || !toWarehouseId || transferQty <= 0) {
-    const err = new Error("productId, fromWarehouseId, toWarehouseId, and positive qty are required");
+    const err = /** @type {any} */ (new Error("productId, fromWarehouseId, toWarehouseId, and positive qty are required"));
     err.statusCode = 400;
     throw err;
   }
   if (fromWarehouseId === toWarehouseId) {
-    const err = new Error("Source and destination warehouses must be different");
+    const err = /** @type {any} */ (new Error("Source and destination warehouses must be different"));
     err.statusCode = 400;
     throw err;
   }
   const prod = data.products.find((p) => p.id === productId || p.sku === productId);
   if (!prod) {
-    const err = new Error("Product not found");
+    const err = /** @type {any} */ (new Error("Product not found"));
     err.statusCode = 404;
     throw err;
   }
   const fromWh = data.warehouses.find((w) => w.id === fromWarehouseId || w.code === fromWarehouseId);
   const toWh = data.warehouses.find((w) => w.id === toWarehouseId || w.code === toWarehouseId);
   if (!fromWh || !toWh) {
-    const err = new Error("Warehouse not found");
+    const err = /** @type {any} */ (new Error("Warehouse not found"));
     err.statusCode = 404;
     throw err;
   }
   const available = getWarehouseQty(prod, fromWh.id);
   if (available < transferQty) {
-    const err = new Error(`Insufficient stock in ${fromWh.id}: available=${available}, requested=${transferQty}`);
+    const err = /** @type {any} */ (new Error(`Insufficient stock in ${fromWh.id}: available=${available}, requested=${transferQty}`));
     err.statusCode = 409;
     throw err;
   }
@@ -110,13 +110,13 @@ function createStockAdjustment(data, { productId, warehouseId = "wh-main", delta
   ensureInventoryData(data);
   const delta = r3(num(deltaQty, 0));
   if (!productId || delta === 0) {
-    const err = new Error("productId and non-zero deltaQty are required");
+    const err = /** @type {any} */ (new Error("productId and non-zero deltaQty are required"));
     err.statusCode = 400;
     throw err;
   }
   const prod = data.products.find((p) => p.id === productId || p.sku === productId);
   if (!prod) {
-    const err = new Error("Product not found");
+    const err = /** @type {any} */ (new Error("Product not found"));
     err.statusCode = 404;
     throw err;
   }
@@ -124,7 +124,7 @@ function createStockAdjustment(data, { productId, warehouseId = "wh-main", delta
   const current = getWarehouseQty(prod, wh.id);
   const nextQty = r3(current + delta);
   if (nextQty < 0) {
-    const err = new Error(`Adjustment would result in negative stock: ${nextQty}`);
+    const err = /** @type {any} */ (new Error(`Adjustment would result in negative stock: ${nextQty}`));
     err.statusCode = 409;
     throw err;
   }

@@ -249,7 +249,7 @@ test('SaaS Phase 2 E2E: grace/soft-suspend, Paymob webhook idempotency, proofs i
     });
     const txnObj = {
       amount_cents: 59900,
-      created_at: '2026-06-15T12:00:00',
+      created_at: new Date().toISOString(),
       currency: 'EGP',
       error_occured: false,
       has_parent_transaction: false,

@@ -15,6 +15,9 @@ import { send, cookie } from './http.js';
 import { listSnapshots } from './backups-helper.js';
 import { createHqStore } from './hq-store.js';
 
+/**
+ * @param {{ dataDir?: string, env?: NodeJS.ProcessEnv, maxActive?: number }} [opts]
+ */
 export function createSaasManager({
   dataDir,
   env = process.env,

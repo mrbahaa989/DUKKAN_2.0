@@ -7,6 +7,7 @@ import { createApp } from '../src/app.js';
 import { isPaymobEventFresh, validatePaymobAmountCurrency } from '../src/saas-paymob.js';
 import { buildWhatsAppTemplatePayload, isWhatsAppOptOut } from '../src/whatsapp.js';
 import { encryptSnapshotPayload, decryptSnapshotPayload, computeBackupHealth, writeSnapshot, sendMonitoringAlert } from '../src/backups-helper.js';
+import { runScheduledBackup } from '../scripts/scheduled-backup.mjs';
 
 test('Paymob freshness and amount/currency guards block stale or mismatched payloads', () => {
   const now = Date.parse('2026-12-30T12:00:00Z');
@@ -57,9 +58,44 @@ test('Backup encryption, health summary, and SSRF-safe monitoring alert guard', 
   assert.equal(blocked.skipped, true);
 });
 
-test('Legal pages and owner-only deep health endpoint work end-to-end', async () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-comm-'));
+test('Scheduled backup encrypts JSON output when BACKUP_ENCRYPTION_KEY is provided', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-sb-data-'));
+  const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-sb-out-'));
+  const key = 'commercial-test-encryption-key-2026';
   const app = createApp({ dataDir });
+  try {
+    app.data.products.push({ id: 'p1', name: 'Item', price: 10, stock: 5 });
+    app.flush();
+  } finally {
+    await app.stop();
+  }
+  try {
+    const res = runScheduledBackup({ dataDir, backupDir, encryptionKey: key });
+    assert.equal(res.ok, true);
+    assert.equal(res.encrypted, true);
+    const encFile = res.files.find((f) => f.endsWith('.json.enc'));
+    assert.ok(encFile, 'expected .json.enc file');
+    const rawEnc = fs.readFileSync(path.join(backupDir, encFile), 'utf8');
+    assert.equal(rawEnc.includes('"products"'), false);
+    const decrypted = JSON.parse(decryptSnapshotPayload(rawEnc, key));
+    assert.equal(decrypted.products.length, 1);
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(backupDir, { recursive: true, force: true });
+  }
+});
+
+test('Legal pages, WhatsApp opt-out outbound block, and deep health work end-to-end', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dukkan-comm-'));
+  const app = createApp({
+    dataDir,
+    env: {
+      ...process.env,
+      WHATSAPP_ACCESS_TOKEN: 'dummy-token',
+      WHATSAPP_PHONE_NUMBER_ID: '123456',
+      WHATSAPP_GRAPH_API_VERSION: 'v21.0',
+    },
+  });
   const port = await app.start(0, '127.0.0.1');
   const base = `http://127.0.0.1:${port}`;
   try {
@@ -75,12 +111,28 @@ test('Legal pages and owner-only deep health endpoint work end-to-end', async ()
     assert.equal(unauth.status, 401);
 
     app.data.admin = { user: 'owner', pass: 'x' };
+    app.data.whatsappOptOuts = ['201099998888'];
     const cookie = `dukkan_session=${app.issueSession('owner')}`;
+
+    const blockedWa = await fetch(`${base}/api/whatsapp/send`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ to: '201099998888', text: 'Promo' }),
+    });
+    assert.equal(blockedWa.status, 403);
+    const blockedBody = await blockedWa.json();
+    assert.equal(blockedBody.code, 'whatsapp_opted_out');
+
+    const notifyBlock = await app.notify.sendText('201099998888', 'Hello');
+    assert.equal(notifyBlock.sent, false);
+    assert.equal(notifyBlock.optedOut, true);
+
     const okRes = await fetch(`${base}/api/system/health-deep`, { headers: { cookie } });
     assert.equal(okRes.status, 200);
     const body = await okRes.json();
     assert.equal(typeof body.uptimeSec, 'number');
     assert.ok(body.backup && body.integrations && body.etaQueue);
+    assert.equal(body.counts.whatsappOptOuts, 1);
     assert.equal(JSON.stringify(body).includes('PAYMOB_SECRET_KEY='), false);
   } finally {
     await app.stop();

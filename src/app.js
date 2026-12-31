@@ -111,7 +111,7 @@ export function defaultData(lang = 'ar') {
 
 const SMALL_BODY = 64 * 1024;
 const clean = (s, n = 200) => String(s ?? '').trim().slice(0, n);
-export const normDigits = (s) => String(s || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+export const normDigits = (s) => String(s || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
 const PROFILE_DEFAULTS = {
   pharmacy: { categories: ['أدوية', 'مستلزمات طبية', 'عناية شخصية', 'أطفال', 'مكملات'], units: ['علبة', 'شريط', 'زجاجة', 'أمبول', 'قطعة'] },
@@ -137,6 +137,9 @@ export function passwordProblem(pw) {
   return '';
 }
 
+/**
+ * @param {{ dataDir?: string, setupToken?: string, env?: NodeJS.ProcessEnv, fetchImpl?: typeof globalThis.fetch }} [opts]
+ */
 export function createApp({ dataDir, setupToken = process.env.SETUP_TOKEN || '', env = process.env, fetchImpl = globalThis.fetch } = {}) {
   fs.mkdirSync(dataDir, { recursive: true });
   const allowLocalWebhook = env.ALLOW_LOCAL_WEBHOOK === '1' || env.ALLOW_LOCAL_WEBHOOK === 'true';
@@ -306,7 +309,7 @@ export function createApp({ dataDir, setupToken = process.env.SETUP_TOKEN || '',
     data, dataDir, env, clean, send, readJson, save, recordAudit,
     listBackups: () => (fs.existsSync(backupDirPath()) ? fs.readdirSync(backupDirPath()).filter((f) => f.endsWith('.json')) : []),
   });
-  const handleEta = createEtaHandlers({ data, clean, send, readJson, save, dayOf, recordAudit, env, fetchImpl });
+  const handleEta = createEtaHandlers({ data, send, readJson, save, dayOf, recordAudit, env, fetchImpl });
   const handleOperations = createOperationsHandlers({ data, clean, normDigits, save, books, notify });
   const handleReps = createRepsHandlers({ data, clean, normDigits, save, books, env, revokeUserSessions });
 
@@ -636,7 +639,9 @@ export function createApp({ dataDir, setupToken = process.env.SETUP_TOKEN || '',
       }
       // Attempts still being checked count against the limit, so parallel requests cannot outrun the lockout.
       const isOwnerName = uNorm === 'owner' || uNorm === 'المالك';
-      const limits = [[ipUserLoginLimiter, ipUserRateKey], ...(isOwnerName ? [] : [[userLoginLimiter, userRateKey]])];
+      /** @type {Array<[BackoffLimiter, string]>} */
+      const limits = [[ipUserLoginLimiter, ipUserRateKey]];
+      if (!isOwnerName) limits.push([userLoginLimiter, userRateKey]);
       for (const [limiter, key] of limits) {
         const room = Math.max(1, limiter.freeAttempts - (limiter.state.get(key)?.failures || 0));
         if ((loginInFlight.get(key) || 0) >= room) return send(res, 429, { error: 'Another attempt is being checked. Try again.' }, { 'retry-after': '1' });
@@ -835,32 +840,6 @@ export function createApp({ dataDir, setupToken = process.env.SETUP_TOKEN || '',
         });
       }
 
-      if (p === '/api/system/health-deep' && method === 'GET') {
-        if (who !== 'owner') return send(res, 403, { error: 'Owner access required' });
-        const etaQ = Array.isArray(data.etaQueue) ? data.etaQueue : [];
-        const mem = process.memoryUsage();
-        return send(res, 200, {
-          version: VERSION,
-          uptimeSec: Math.round(process.uptime()),
-          checkedAt: new Date().toISOString(),
-          memoryMb: { rss: Math.round(mem.rss / 1048576), heapUsed: Math.round(mem.heapUsed / 1048576) },
-          counts: {
-            products: (data.products || []).length,
-            sales: (data.sales || []).length,
-            orders: (data.orders || []).length,
-            parties: (data.parties || []).length,
-            customers: (data.storeCustomers || []).length,
-            whatsappOptOuts: (data.whatsappOptOuts || []).length,
-          },
-          etaQueue: {
-            total: etaQ.length,
-            queued: etaQ.filter((q) => q.status === 'queued').length,
-            error: etaQ.filter((q) => q.status === 'error' || q.status === 'invalid').length,
-          },
-          backup: computeBackupHealth(backupDirPath()),
-          integrations: checkIntegrationsReadiness(env),
-        });
-      }
 
       if (p.startsWith('/api/erp/')) {
         if (who !== 'owner' && !p.startsWith('/api/erp/restaurant')) return send(res, 403, { error: 'Owner access required' });
@@ -923,7 +902,7 @@ export function createApp({ dataDir, setupToken = process.env.SETUP_TOKEN || '',
   const server = http.createServer((req, res) => {
     res.setHeader('permissions-policy', 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=()');
     res.setHeader('cross-origin-opener-policy', 'same-origin-allow-popups');
-    if (req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted) {
+    if (req.headers['x-forwarded-proto'] === 'https' || /** @type {any} */ (req.socket).encrypted) {
       res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
     }
     route(req, res).catch((err) => {
@@ -954,9 +933,10 @@ export function createApp({ dataDir, setupToken = process.env.SETUP_TOKEN || '',
       return token;
     },
     async start(port, host = process.env.HOST || '0.0.0.0') {
-      await new Promise((r) => server.listen(port, host, r));
+      await new Promise((r) => server.listen(Number(port), host, () => r(undefined)));
       fleet.start();
-      return server.address().port;
+      const addr = server.address();
+      return typeof addr === 'object' && addr ? addr.port : Number(port);
     },
     async stop() {
       fleet.stop();

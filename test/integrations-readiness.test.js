@@ -134,7 +134,7 @@ test('owner portal (/admin), integrations matrix, Partitioned iframe cookie, and
     const txn = {
       id: 999111,
       amount_cents: 1000000,
-      created_at: '2026-12-27T12:00:00Z',
+      created_at: new Date().toISOString(),
       currency: 'EGP',
       error_occured: false,
       has_parent_transaction: false,
